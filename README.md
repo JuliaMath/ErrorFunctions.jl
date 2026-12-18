@@ -1,5 +1,10 @@
 # ErrorFunctions.jl
 
+[![CI](https://github.com/JuliaMath/ErrorFunctions.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/JuliaMath/ErrorFunctions.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![codecov](https://codecov.io/gh/JuliaMath/ErrorFunctions.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/JuliaMath/ErrorFunctions.jl)
+[![docs: stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://JuliaMath.github.io/ErrorFunctions.jl/stable)
+[![docs: dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://JuliaMath.github.io/ErrorFunctions.jl/dev)
+
 Pure-Julia implementations of the error function and related functions:
 
 | function | definition |
@@ -19,30 +24,41 @@ Methods are provided for `Float16`, `Float32`, `Float64` and `BigFloat`. `erf`, 
 `erfcx`, `erfi`, `dawson` and `faddeeva` also accept `Complex{Float16}`,
 `Complex{Float32}` and `Complex{Float64}`; the complex methods derive from the Faddeeva
 Package of S. G. Johnson. Except for `BigFloat`, the methods make no calls into C
-libraries, so they can be compiled for GPUs and used with automatic differentiation tools
-that trace Julia code. ChainRules are provided through a package extension.
+libraries, so they can be compiled for GPUs.
+
+Loading ChainRulesCore activates a package extension with derivative rules, for use with
+ChainRules-based automatic differentiation such as Zygote. ForwardDiff's `Dual` numbers are
+not supported.
+
+## Installation
+
+```julia
+using Pkg
+Pkg.add("ErrorFunctions")
+```
+
+## Example
+
+```julia
+julia> using ErrorFunctions
+
+julia> erfc(10.0)            # 1 - erf(10.0) == 0.0
+2.0884875837625446e-45
+
+julia> erf(5.0, 6.0)         # erf(6.0) - erf(5.0) == 1.5374368445009168e-12
+1.5374382746913223e-12
+
+julia> erf(0.5 + 1im)
+1.204847558314218 + 1.024400881608446im
+
+julia> erfcinv(1e-300)
+26.209469960516124
+```
 
 ## Accuracy
 
-Maximum error in units of the last place:
-
-| | `Float32`, x ≥ 0 | `Float32`, x < 0 | `Float64`, x ≥ 0 | `Float64`, x < 0 |
-|---|---|---|---|---|
-| `erf` | 1.15 | 1.15 | 0.80 | 0.80 |
-| `erfc` | 0.83 | 0.78 | 2.63 | 0.83 |
-| `erfcx` | 1.54 | 1.94 | 1.35 | 1.92 |
-| `erfi` | 0.85 | 0.85 | 0.75 | 0.75 |
-| `dawson` | 0.79 | 0.79 | 0.69 | 0.69 |
-
-`Float32` values are from all inputs; `Float64` values are the largest seen in 10⁶
-random samples, so the true maxima may be somewhat higher. The `x < 0` branch of
-`erfcx` uses `expm1`, and on GPUs its accuracy depends on the device's `expm1`.
-
-For complex arguments, the normwise relative error |f(z) − f̂(z)|/|f(z)| was at most
-4 eps for `faddeeva`, and at most 5.2 eps for the other functions except where they are
-ill-conditioned, in 2·10⁴ random samples of `ComplexF64` arguments. Near the zeros of the
-functions and where they cancel, the error stays below 4 eps plus 1/8 of the condition
-number |z f′(z)/f(z)|. Near the real axis, each component of the result has an error of
-at most 9 ulp, except for the imaginary part of `dawson` near |x| = 0.924, where its
-derivative vanishes. `ComplexF32` and `ComplexF16` arguments are computed in `ComplexF64`
-and rounded, so on GPUs the complex methods require `Float64` support.
+For real `Float32` and `Float64` arguments, the maximum errors range from 0.69 to 2.63
+ulp, depending on the function and type. For `ComplexF64` arguments, the normwise relative error
+is at most about 5 eps where the functions are well-conditioned. See the
+[documentation](https://JuliaMath.github.io/ErrorFunctions.jl/stable/accuracy/) for
+details.

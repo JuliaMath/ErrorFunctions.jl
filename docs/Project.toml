@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+ErrorFunctions = "2c39ee0e-4d4b-4c01-b2d1-d0afa8f63b50"
+
+[sources]
+ErrorFunctions = {path = ".."}
+
+[compat]
+Documenter = "1"
