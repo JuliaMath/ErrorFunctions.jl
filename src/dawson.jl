@@ -7,7 +7,7 @@ Compute the imaginary error function of ``x``, defined by
 \operatorname{erfi}(x)
 = -i \operatorname{erf}(ix)
 = \frac{2}{\sqrt{\pi}} \int_0^x \exp(t^2) \; \mathrm{d}t
-\quad \text{for} \quad x \in \mathbb{R} \, .
+\quad \text{for} \quad x \in \mathbb{C} \, .
 ```
 
 External links:
@@ -22,6 +22,8 @@ See also: [`erf(x)`](@ref erf), [`dawson(x)`](@ref dawson).
   ``x^2``, ``e^{x^2}`` and the product carried in extra precision.
 - `BigFloat`: the power series [DLMF 7.6.1](https://dlmf.nist.gov/7.6.1) with ``z = ix``,
   or ``\frac{2}{\sqrt{\pi}} e^{x^2} \operatorname{dawson}(x)`` for large ``x``.
+- `Complex`: power series for ``|x| < 1/2``, otherwise from [`faddeeva`](@ref);
+  `ComplexF16` and `ComplexF32` are computed in `ComplexF64`.
 """
 erfi(x::Number) = _erfi(float(x))
 
@@ -34,7 +36,7 @@ Compute the Dawson function (scaled imaginary error function) of ``x``, defined 
 \operatorname{dawson}(x)
 = \frac{\sqrt{\pi}}{2} e^{-x^2} \operatorname{erfi}(x)
 = e^{-x^2} \int_0^x \exp(t^2) \; \mathrm{d}t
-\quad \text{for} \quad x \in \mathbb{R} \, .
+\quad \text{for} \quad x \in \mathbb{C} \, .
 ```
 
 This is the accurate version of ``\frac{\sqrt{\pi}}{2} e^{-x^2} \operatorname{erfi}(x)``
@@ -54,6 +56,8 @@ See also: [`erfi(x)`](@ref erfi).
   with guard bits, or the asymptotic series
   ``\operatorname{dawson}(x) \sim \frac{1}{2x} \sum_{k \ge 0} \frac{(2k-1)!!}{(2x^2)^k}``
   for large ``x``.
+- `Complex`: power series for ``|x| < 1/2``, otherwise from [`faddeeva`](@ref);
+  `ComplexF16` and `ComplexF32` are computed in `ComplexF64`.
 """
 dawson(x::Number) = _dawson(float(x))
 

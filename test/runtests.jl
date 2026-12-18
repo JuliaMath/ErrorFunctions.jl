@@ -9,6 +9,7 @@ using ExplicitImports: ExplicitImports
 @testset "ErrorFunctions" begin
     include("reference.jl")
     include("accuracy.jl")
+    include("complex.jl")
     include("chainrules.jl")
     include("qa.jl")
 end

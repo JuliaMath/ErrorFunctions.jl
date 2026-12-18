@@ -33,7 +33,7 @@ Compute the complementary error function of ``x``, defined by
 \operatorname{erfc}(x)
 = 1 - \operatorname{erf}(x)
 = \frac{2}{\sqrt{\pi}} \int_x^\infty \exp(-t^2) \; \mathrm{d}t
-\quad \text{for} \quad x \in \mathbb{R} \, .
+\quad \text{for} \quad x \in \mathbb{C} \, .
 ```
 
 This is the accurate version of `1-erf(x)` for large ``x``.
@@ -52,6 +52,8 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
   carried in extra precision.
 - `Float64`: a translation of `erfc` from OpenLibm.
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
+- `Complex`: from [`faddeeva`](@ref); `ComplexF16` and `ComplexF32` are computed in
+  `ComplexF64`.
 """
 erfc(x::Number) = _erfc(float(x))
 

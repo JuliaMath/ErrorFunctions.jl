@@ -5,7 +5,7 @@ Compute the error function of ``x``, defined by
 
 ```math
 \operatorname{erf}(x) = \frac{2}{\sqrt{\pi}} \int_0^x \exp(-t^2) \; \mathrm{d}t
-\quad \text{for} \quad x \in \mathbb{R} \, .
+\quad \text{for} \quad x \in \mathbb{C} \, .
 ```
 
 External links:
@@ -23,6 +23,8 @@ See also:
   [ARM optimized-routines `erf.c`](https://github.com/ARM-software/optimized-routines/blob/master/math/erf.c)
   (MIT OR Apache-2.0 WITH LLVM-exception).
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
+- `Complex`: power series for ``|x| < 1/2``, otherwise from [`faddeeva`](@ref);
+  `ComplexF16` and `ComplexF32` are computed in `ComplexF64`.
 """
 erf(x::Number) = _erf(float(x))
 

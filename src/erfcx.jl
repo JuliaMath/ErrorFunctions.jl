@@ -6,7 +6,7 @@ Compute the scaled complementary error function of ``x``, defined by
 ```math
 \operatorname{erfcx}(x)
 = e^{x^2} \operatorname{erfc}(x)
-\quad \text{for} \quad x \in \mathbb{R} \, .
+\quad \text{for} \quad x \in \mathbb{C} \, .
 ```
 
 This is the accurate version of ``e^{x^2} \operatorname{erfc}(x)`` for large ``x``.
@@ -14,7 +14,7 @@ This is the accurate version of ``e^{x^2} \operatorname{erfc}(x)`` for large ``x
 External links: [DLMF 7.2.3](https://dlmf.nist.gov/7.2.3),
 [Wikipedia](https://en.wikipedia.org/wiki/Error_function#Complementary_error_function).
 
-See also: [`erfc(x)`](@ref erfc).
+See also: [`erfc(x)`](@ref erfc), [`faddeeva(z)`](@ref faddeeva).
 
 # Implementation
 - `Float16`: computed in `Float32`.
@@ -23,6 +23,8 @@ See also: [`erfc(x)`](@ref erfc).
   with ``\operatorname{erfcx}(x) = 2e^{x^2} - \operatorname{erfcx}(-x)`` for ``x < 0``.
 - `BigFloat`: ``e^{x^2} \operatorname{erfc}(x)`` with guard bits, or the asymptotic series
   [DLMF 7.12.1](https://dlmf.nist.gov/7.12.1) for large ``x``.
+- `Complex`: from [`faddeeva`](@ref); `ComplexF16` and `ComplexF32` are computed in
+  `ComplexF64`.
 """
 erfcx(x::Number) = _erfcx(float(x))
 
