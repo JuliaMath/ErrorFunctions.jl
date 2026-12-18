@@ -56,7 +56,9 @@ External links: [DLMF 7.2.3](https://dlmf.nist.gov/7.2.3),
 
 See also: [`erfcx(x)`](@ref erfcx), [`erf(x)`](@ref erf).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `ComplexF16`, `ComplexF32`: computed in `ComplexF64`.
 - `ComplexF64`: derived from the
   [Faddeeva Package](http://ab-initio.mit.edu/Faddeeva) by Steven G. Johnson (MIT

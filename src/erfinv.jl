@@ -13,7 +13,9 @@ External links:
 
 See also: [`erf(x)`](@ref erf).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float32`/`Float64`: rational functions of ``x^2`` for ``|x| ≤ 15/16``, and
   [`erfcinv(1 - |x|)`](@ref erfcinv) beyond.
 - `Float16`: computed in `Float32`.
@@ -62,7 +64,9 @@ External links:
 
 See also: [`erfc(x)`](@ref erfc).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float32`/`Float64`: [`erfinv(1 - x)`](@ref erfinv) for ``1/16 ≤ x ≤ 31/16``,
   corrected for the rounding of ``1 - x``. For smaller ``x``,
   ``\operatorname{erfcinv}(x) = \sqrt{L}\,f(L)`` with ``L = -\log x`` and ``f`` a

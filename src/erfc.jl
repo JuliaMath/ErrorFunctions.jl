@@ -43,7 +43,9 @@ External links: [DLMF 7.2.2](https://dlmf.nist.gov/7.2.2),
 
 See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float16`: computed in `Float32`.
 - `Float32`: for ``|x| < 1/2``, a translation of `erfcf` from
   [OpenLibm](https://github.com/JuliaMath/openlibm), which derives from FDLIBM. Otherwise

@@ -14,7 +14,9 @@ External links: [Wikipedia](https://en.wikipedia.org/wiki/Error_function).
 
 See also: [`erfcx(x)`](@ref erfcx).
 
-# Implementation
+# Extended help
+
+## Implementation
 Based on the [`erfc(x)`](@ref erfc) and [`erfcx(x)`](@ref erfcx) functions.
 """
 function logerfc(x::Real)
@@ -41,7 +43,9 @@ External links: [Wikipedia](https://en.wikipedia.org/wiki/Error_function).
 
 See also: [`erfcx(x)`](@ref erfcx).
 
-# Implementation
+# Extended help
+
+## Implementation
 Based on the [`erfc(x)`](@ref erfc) and [`erfcx(x)`](@ref erfcx) functions.
 """
 function logerfcx(x::Real)

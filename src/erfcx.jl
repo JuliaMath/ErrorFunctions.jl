@@ -16,7 +16,9 @@ External links: [DLMF 7.2.3](https://dlmf.nist.gov/7.2.3),
 
 See also: [`erfc(x)`](@ref erfc), [`faddeeva(z)`](@ref faddeeva).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float16`: computed in `Float32`.
 - `Float32`/`Float64`: polynomial fits to ``(1+2|x|)\operatorname{erfcx}(|x|)`` in the
   variable of Shepherd & Laframboise, Math. Comp. 36 (1981), 249–253,

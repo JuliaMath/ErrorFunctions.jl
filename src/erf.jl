@@ -16,7 +16,9 @@ See also:
 [`erfc(x)`](@ref erfc), [`erfcx(x)`](@ref erfcx),
 [`erfinv(x)`](@ref erfinv), [`erfcinv(x)`](@ref erfcinv).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float16`: computed in `Float32`.
 - `Float32`: polynomial approximations of erf and erfc on four intervals.
 - `Float64`: a translation of

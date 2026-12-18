@@ -15,7 +15,9 @@ External links:
 
 See also: [`erf(x)`](@ref erf), [`dawson(x)`](@ref dawson).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float16`: computed in `Float32`.
 - `Float32`/`Float64`: a polynomial for ``|x| < 0.75``; otherwise
   ``\operatorname{erfi}(x) = \frac{2}{\sqrt{\pi}} e^{x^2} \operatorname{dawson}(x)``, with
@@ -47,7 +49,9 @@ External links: [DLMF 7.2.5](https://dlmf.nist.gov/7.2.5),
 
 See also: [`erfi(x)`](@ref erfi).
 
-# Implementation
+# Extended help
+
+## Implementation
 - `Float16`: computed in `Float32`.
 - `Float32`/`Float64`: a polynomial for ``|x| < 0.75``, rational functions on four
   intervals up to ``|x| = 6``, and a polynomial in ``1/x^2`` beyond. Each is written as an
