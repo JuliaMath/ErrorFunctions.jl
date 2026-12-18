@@ -157,7 +157,6 @@ end
     return r, (fma(-r, r, A) + B) * (t / 2), t
 end
 
-# `@inline` keeps the coefficients as immediates; see `_erfcx`.
 @inline _ratio(x, num, den) = @inline(evalpoly(x, num)) / @inline(evalpoly(x, den))
 
 # Pairs (hi, lo) are constants split into a rounded value and its rounding error, except

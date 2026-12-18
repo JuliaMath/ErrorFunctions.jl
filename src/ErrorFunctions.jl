@@ -5,6 +5,11 @@ using Base.MPFR: ROUNDING_MODE
 
 export erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc, logerfcx, logerf
 
+# Polynomials with constant coefficient tuples are evaluated as `@inline(evalpoly(x, p))`,
+# which keeps the coefficients as immediates in GPU kernels. Otherwise a tuple can become a
+# global passed by pointer through an address-space cast, which the Khronos SPIR-V/LLVM
+# translator (one of GPUCompiler's two SPIR-V backends) rejects.
+
 include("erf.jl")
 include("erfc.jl")
 include("erfcx.jl")

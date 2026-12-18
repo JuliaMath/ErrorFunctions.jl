@@ -63,7 +63,7 @@ External links: [Wikipedia](https://en.wikipedia.org/wiki/Error_function).
 See also: [`erf(x,y)`](@ref erf).
 """
 function logerf(a::Real, b::Real)
-    if abs(a) ≤ invsqrt2 && abs(b) ≤ invsqrt2
+    if _le_invsqrt2(a) && _le_invsqrt2(b)
         return log(erf(a, b))
     elseif b > a > 0
         return logerfc(a) + log1mexp(logerfc(b) - logerfc(a))
@@ -75,4 +75,4 @@ function logerf(a::Real, b::Real)
 end
 
 # log(1 - exp(x)) for x ≤ 0 (Mächler 2012, "Accurately computing log(1 - exp(-|a|))")
-log1mexp(x::Real) = x < loghalf ? log1p(-exp(x)) : log(-expm1(x))
+log1mexp(x::Real) = x < oftype(float(x), loghalf) ? log1p(-exp(x)) : log(-expm1(x))

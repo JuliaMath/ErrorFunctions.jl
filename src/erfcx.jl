@@ -66,9 +66,6 @@ function _erfcx(x::T) where {T<:Union{Float32,Float64}}
     a = abs(x)
     b = a + T(4)
     s = ifelse(isinf(a), T(2), 2 * (a / b))                             # 1 + q
-    # `@inline` keeps the coefficients as immediates. Otherwise the Float64 tuples can become
-    # a global passed by pointer through an address-space cast, which the Khronos
-    # SPIR-V/LLVM translator used for OpenCL devices rejects.
     P = a <= 4 ? @inline(evalpoly(s - one(T), erfcx_poly_lo(T))) :     # q
                  @inline(evalpoly(8 / b, erfcx_poly_hi(T)))             # 1 - q
     p = s * P                                                            # (1+2a)·erfcx(a) - 1

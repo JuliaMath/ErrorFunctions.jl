@@ -82,7 +82,7 @@ end
     s = a * a
     sl = fma(a, a, -s)
     kh, kl = dawson_2_3(T)
-    r = fma(s * s, evalpoly(s, dawson_small(T)), -fma(s, kl, sl * kh))
+    r = fma(s * s, @inline(evalpoly(s, dawson_small(T))), -fma(s, kl, sl * kh))
     p = -s * kh
     ch, cl = fast_two_sum(p, r)
     cl += fma(-s, kh, -p)
@@ -119,7 +119,7 @@ end
     sl = fma(a, a, -s)
     Kh, Kl = erfi_2_sqrtpi(T)
     kh, kl = erfi_2_3sqrtpi(T)
-    r = fma(s * s, evalpoly(s, erfi_small(T)), fma(s, kl, sl * kh))
+    r = fma(s * s, @inline(evalpoly(s, erfi_small(T))), fma(s, kl, sl * kh))
     p = s * kh
     ch, cl = fast_two_sum(p, r)
     cl += fma(s, kh, -p)
@@ -149,7 +149,7 @@ erfi_xmax(::Type{Float32}) = 10.0f0
     rlo = fma(-k, ln2lo, l)
     r2 = r * r
     eh, el = fast_two_sum(r, r2 / 2)
-    el += fma(r2 * r, evalpoly(r, erfi_expm1_poly(T)), fma(r, r, -r2) / 2)
+    el += fma(r2 * r, @inline(evalpoly(r, erfi_expm1_poly(T))), fma(r, r, -r2) / 2)
     el += fma(eh + el, rlo, rlo)                 # exp(r + rlo) = exp(r)·(1 + rlo)
     return k, eh, el
 end
