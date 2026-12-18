@@ -3,7 +3,8 @@
 # Float32 inputs are scanned over their bit patterns: every pattern when the environment
 # variable ERRORFUNCTIONS_EXHAUSTIVE is "true", otherwise every 4099th. The bounds are the
 # maxima of the exhaustive scan, rounded up. References are the Float64 results of OpenLibm
-# and OpenSpecFun, whose errors are negligible at Float32 precision.
+# and OpenSpecFun, and for the inverses the Float64 methods of this package (tested against
+# BigFloat below); their errors are negligible at Float32 precision.
 #
 # Float64 inputs are sampled and compared with BigFloat; the bounds have some margin over
 # the largest error seen in 10^6 samples.
@@ -61,6 +62,16 @@ end
             @test mneg <= bneg
             mpos <= bpos && mneg <= bneg ||
                 @info "$f(::Float32): largest errors" mpos xpos mneg xneg
+        end
+    end
+    one32, two32 = reinterpret(UInt32, 1.0f0), reinterpret(UInt32, 2.0f0)
+    for (f, lo, hi, bound) in ((erfinv, 0x00000000, one32, 1.18),
+                               (erfinv, 0x80000000, 0x80000000 | one32, 1.18),
+                               (erfcinv, 0x00000000, two32, 1.24))
+        @testset "$f" begin
+            m, x = scan(f, f, lo, hi; step)
+            @test m <= bound
+            m <= bound || @info "$f(::Float32): largest error" m x
         end
     end
 end

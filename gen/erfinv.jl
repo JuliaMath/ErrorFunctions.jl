@@ -114,7 +114,8 @@ function fit_mid(T, n, d)
     g0 = g(big(0.75))
     R(τ) = abs(τ) < big"1e-60" ? (g(big(0.75) + big"1e-40") - g0) / big"1e-40" :
                                  (g(big(0.75) + τ) - g0) / τ
-    P, Q, e = ratfit(R, τ -> (abs(τ) + big"1e-30") / g(big(0.75) + τ), -0.1875, 0.12890625, n, d)
+    w(τ) = (abs(τ) + big"1e-30") / g(big(0.75) + τ)
+    P, Q, e = ratfit(R, w, -0.1875, 0.12890625, n, d)
     return reflect(P, 0.25), reflect(Q, 0.25), g0, e
 end
 
@@ -122,34 +123,51 @@ end
 tofz(z) = 1 / sqrt(-log(big(z)))
 f(t) = erfcinv(exp(-1 / t^2)) * t
 
-# 10^-20 ≤ z < 1/16: f(t) = f(t0) + (t - t0)·R(t), t0 near the middle of the interval
-function fit_tail_upper(T, n, d)
-    t0 = big(T((tofz(1e-20) + tofz(1 / 16)) / 2))
+# zlo ≤ z < 1/16: f(t) = f(t0) + (t - t0)·R(t), t0 near the middle of the interval
+function fit_tail_upper(T, n, d, zlo)
+    t0 = big(T((tofz(zlo) + tofz(1 / 16)) / 2))
     c = f(t0)
-    R(t) = abs(t - t0) < big"1e-50" ? (f(t0 + big"1e-30") - c) / big"1e-30" : (f(t) - c) / (t - t0)
-    P, Q, e = ratfit(R, t -> abs(t - t0) / f(t) + big"1e-40", tofz(1e-20), tofz(1 / 16), n, d)
+    R(t) = abs(t - t0) < big"1e-50" ? (f(t0 + big"1e-30") - c) / big"1e-30" :
+                                      (f(t) - c) / (t - t0)
+    P, Q, e = ratfit(R, t -> abs(t - t0) / f(t) + big"1e-40", tofz(zlo), tofz(1 / 16), n, d)
     return P, Q, t0, c, e
 end
 
-# z < 10^-20: f(t) = 1 + R(t)
-fit_tail_lower(T, n, d, zmin) = ratfit(t -> f(t) - 1, t -> 1 / f(t), tofz(zmin), tofz(1e-20), n, d)
+# zmin ≤ z < zhi: f(t) = 1 + R(t)
+fit_tail_lower(T, n, d, zmin, zhi) =
+    ratfit(t -> f(t) - 1, t -> 1 / f(t), tofz(zmin), tofz(zhi), n, d)
 
-for (T, degs, zmin) in ((Float64, (6, 7, 7, 7), 2.0^-1074),)
+# log(2) = hi + lo, with hi short enough that k·hi is exact for every exponent k of T
+function ln2_split(T)
+    kbits = ndigits(-exponent(nextfloat(zero(T))); base = 2)
+    scale = big(2)^(precision(T) - kbits)
+    hi = T(round(log(big(2)) * scale) / scale)
+    return hi, T(log(big(2)) - hi)
+end
+
+# Degrees of the central, mid, upper-tail and lower-tail fits; the Float32 upper tail
+# covers all z < 1/16.
+for (T, degs, zsplit) in ((Float64, (6, 7, 7, 7), 1e-20),
+                          (Float32, (3, 4, 4, 0), nextfloat(0.0f0)))
     Pc, Qc, ec = fit_central(T, degs[1], degs[1])
     Pm, Qm, g0, em = fit_mid(T, degs[2], degs[2])
-    Pu, Qu, t0, c, eu = fit_tail_upper(T, degs[3], degs[3])
-    Pl, Ql, el = fit_tail_lower(T, degs[4], degs[4], zmin)
-    println("# weighted fit errors: ", join(Float64.((ec, em, eu, el)), ", "))
+    Pu, Qu, t0, c, eu = fit_tail_upper(T, degs[3], degs[3], zsplit)
+    println("# $T weighted fit errors: ", join(Float64.((ec, em, eu)), ", "))
     println("erfinv_sqrtpi_2(::Type{$T}) = ", hilo(T, SQRTPI_2))
     println("erfinv_central_num(::Type{$T}) = ", show_tuple(T, Pc))
     println("erfinv_central_den(::Type{$T}) = ", show_tuple(T, Qc))
     println("erfinv_mid_g0(::Type{$T}) = ", hilo(T, g0))
     println("erfinv_mid_num(::Type{$T}) = ", show_tuple(T, Pm))
     println("erfinv_mid_den(::Type{$T}) = ", show_tuple(T, Qm))
+    println("erfcinv_ln2(::Type{$T}) = ", ln2_split(T))
     println("erfcinv_tail_t0(::Type{$T}) = ", repr(T(t0)))
     println("erfcinv_tail_c(::Type{$T}) = ", hilo(T, c))
     println("erfcinv_tail_upper_num(::Type{$T}) = ", show_tuple(T, Pu))
     println("erfcinv_tail_upper_den(::Type{$T}) = ", show_tuple(T, Qu))
-    println("erfcinv_tail_lower_num(::Type{$T}) = ", show_tuple(T, Pl))
-    println("erfcinv_tail_lower_den(::Type{$T}) = ", show_tuple(T, Ql))
+    if degs[4] > 0
+        Pl, Ql, el = fit_tail_lower(T, degs[4], degs[4], nextfloat(zero(T)), zsplit)
+        println("# $T lower-tail weighted fit error: ", Float64(el))
+        println("erfcinv_tail_lower_num(::Type{$T}) = ", show_tuple(T, Pl))
+        println("erfcinv_tail_lower_den(::Type{$T}) = ", show_tuple(T, Ql))
+    end
 end

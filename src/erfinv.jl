@@ -14,66 +14,24 @@ External links:
 See also: [`erf(x)`](@ref erf).
 
 # Implementation
-- `Float64`: rational functions of ``x^2`` for ``|x| ≤ 15/16``, and
+- `Float32`/`Float64`: rational functions of ``x^2`` for ``|x| ≤ 15/16``, and
   [`erfcinv(1 - |x|)`](@ref erfcinv) beyond.
-- `Float32`: rational approximants tabulated in Blair, Edwards & Johnson, Math. Comp. 30
-  (1976), 827–830.
 - `Float16`: computed in `Float32`.
 - `BigFloat`: Newton iterations.
 """
 erfinv(x::Real) = _erfinv(float(x))
 
-function _erfinv(x::Float64)
+function _erfinv(x::T) where {T<:Union{Float32,Float64}}
     a = abs(x)
-    if a <= 0.9375
+    if a <= T(0.9375)
         c, r = _erfinv_parts(a)
         return copysign(fma(a, c, r), x)
-    elseif a < 1.0
-        return copysign(_erfcinv_tail(1.0 - a), x)   # 1 - a is exact
+    elseif a < one(T)
+        return copysign(_erfcinv_tail(one(T) - a), x)   # 1 - a is exact
     end
     isnan(x) && return x
-    a == 1.0 && return copysign(Inf, x)
+    a == one(T) && return copysign(T(Inf), x)
     throw(DomainError(a, "`abs(x)` cannot be greater than 1."))
-end
-
-function _erfinv(x::Float32)
-    a = abs(x)
-    if a > 1f0
-        throw(DomainError(a, "`abs(x)` cannot be greater than 1."))
-    elseif a == 1f0
-        return copysign(Inf32, x)
-    elseif a <= 0.75f0 # Table 10 in Blair et al.
-        t = x*x - 0.5625f0
-        return x * @evalpoly(t, -0.13095_99674_22f2,
-                               0.26785_22576_0f2,
-                              -0.92890_57365f1) /
-                   @evalpoly(t, -0.12074_94262_97f2,
-                               0.30960_61452_9f2,
-                              -0.17149_97799_1f2,
-                               0.1f1)
-    elseif a <= 0.9375f0 # Table 29 in Blair et al.
-        t = x*x - 0.87890625f0
-        return x * @evalpoly(t, -0.12402_56522_1f0,
-                               0.10688_05957_4f1,
-                              -0.19594_55607_8f1,
-                               0.42305_81357f0) /
-                   @evalpoly(t, -0.88276_97997f-1,
-                               0.89007_43359f0,
-                              -0.21757_03119_6f1,
-                               0.1f1)
-    else # Table 50 in Blair et al.
-        t = inv(sqrt(-log1p(-a)))
-        return @evalpoly(t, 0.15504_70003_116f0,
-                          0.13827_19649_631f1,
-                          0.69096_93488_87f0,
-                         -0.11280_81391_617f1,
-                          0.68054_42468_25f0,
-                         -0.16444_15679_1f0) /
-              (copysign(t, x) *
-               @evalpoly(t, 0.15502_48498_22f0,
-                          0.13852_28141_995f1,
-                          0.1f1))
-    end
 end
 
 _erfinv(x::Float16) = Float16(_erfinv(Float32(x)))
@@ -105,100 +63,105 @@ External links:
 See also: [`erfc(x)`](@ref erfc).
 
 # Implementation
-- `Float64`: [`erfinv(1 - x)`](@ref erfinv) for ``1/16 ≤ x ≤ 31/16``, corrected for the
-  rounding of ``1 - x``. For smaller ``x``, ``\operatorname{erfcinv}(x) = \sqrt{L}\,f(L)``
-  with ``L = -\log x`` and ``f`` a rational function of ``1/\sqrt{L}``; larger ``x`` use
+- `Float32`/`Float64`: [`erfinv(1 - x)`](@ref erfinv) for ``1/16 ≤ x ≤ 31/16``,
+  corrected for the rounding of ``1 - x``. For smaller ``x``,
+  ``\operatorname{erfcinv}(x) = \sqrt{L}\,f(L)`` with ``L = -\log x`` and ``f`` a
+  rational function of ``1/\sqrt{L}``; larger ``x`` use
   ``\operatorname{erfcinv}(x) = -\operatorname{erfcinv}(2 - x)``.
-- `Float32`: rational approximants tabulated in Blair, Edwards & Johnson, Math. Comp. 30
-  (1976), 827–830.
 - `Float16`: computed in `Float32`.
 - `BigFloat`: Newton iterations.
 """
 erfcinv(x::Real) = _erfcinv(float(x))
 
-function _erfcinv(y::Float64)
-    if y < 0.0625
-        y > 0.0 && return _erfcinv_tail(y)
-    elseif y < 0.5
+function _erfcinv(y::T) where {T<:Union{Float32,Float64}}
+    if y < T(0.0625)
+        y > zero(T) && return _erfcinv_tail(y)
+    elseif y < T(0.5)
         return _erfcinv_mid(y)
-    elseif y <= 1.5
-        return _erfinv(1.0 - y)                       # 1 - y is exact
-    elseif y < 2.0
-        z = 2.0 - y                                   # exact
-        return -(z < 0.0625 ? _erfcinv_tail(z) : _erfcinv_mid(z))
+    elseif y <= T(1.5)
+        return _erfinv(one(T) - y)                    # 1 - y is exact
+    elseif y < T(2)
+        z = T(2) - y                                  # exact
+        return -(z < T(0.0625) ? _erfcinv_tail(z) : _erfcinv_mid(z))
     end
     isnan(y) && return y
-    y == 0.0 && return Inf
-    y == 2.0 && return -Inf
+    y == zero(T) && return T(Inf)
+    y == T(2) && return T(-Inf)
     throw(DomainError(y, "`y` must be in the interval [0, 2]."))
 end
 
-# Float64 approximations. gen/erfinv.jl fits the rational functions, minimizing the
-# relative error of the result.
+# Float32 and Float64 approximations. gen/erfinv.jl fits the rational functions,
+# minimizing the relative error of the result.
 #
 # For 0 ≤ a ≤ 15/16, erfinv(a) = a·(c + q), where c is a constant and q a correction that
 # is small next to c. `_erfinv_parts` returns (c, a·q), and `fma(a, c, a·q)` then exposes
 # only the correction to rounding. The rational functions are evaluated in w = 1 - a²:
 # all of their zeros and poles lie at a² > 1, so all of their coefficients in w are
 # positive and their evaluation involves no cancellation.
-@inline function _erfinv_parts(a::Float64)
-    w = fma(-a, a, 1.0)
-    if a <= 0.75
+@inline function _erfinv_parts(a::T) where {T}
+    w = fma(-a, a, one(T))
+    if a <= T(0.75)
         # erfinv(a)/a = √π/2 + a²·R(w)
-        c, clo = erfinv_sqrtpi_2(Float64)
-        R = _ratio(w, erfinv_central_num(Float64), erfinv_central_den(Float64))
+        c, clo = erfinv_sqrtpi_2(T)
+        R = _ratio(w, erfinv_central_num(T), erfinv_central_den(T))
         return c, a * fma(a * a, R, clo)
     else
         # erfinv(a)/a = g0 + τ·R(w), with g0 = erfinv(a)/a at a² = 3/4 and τ = a² - 3/4
-        c, clo = erfinv_mid_g0(Float64)
-        R = _ratio(w, erfinv_mid_num(Float64), erfinv_mid_den(Float64))
-        return c, a * fma(fma(a, a, -0.75), R, clo)
+        c, clo = erfinv_mid_g0(T)
+        R = _ratio(w, erfinv_mid_num(T), erfinv_mid_den(T))
+        return c, a * fma(fma(a, a, -T(0.75)), R, clo)
     end
 end
 
 # erfcinv(z) for 1/16 ≤ z < 1/2, as erfinv(1 - z). Here 1 - z = a + δ exactly, and the
 # first-order term δ·(√π/2)·exp(x²) enters before the final rounding.
-function _erfcinv_mid(z::Float64)
-    a = 1.0 - z
-    δ = (1.0 - a) - z
+function _erfcinv_mid(z::T) where {T}
+    a = one(T) - z
+    δ = (one(T) - a) - z
     c, r = _erfinv_parts(a)
     x = fma(a, c, r)
-    return fma(a, c, fma((sqrtπ / 2) * exp(x * x), δ, r))
+    return fma(a, c, fma((T(sqrtπ) / 2) * exp(x * x), δ, r))
 end
 
 # erfcinv(z) for 0 < z < 1/16. With L = -log(z) and t = 1/√L, erfcinv(z) = √L·f(t), where
-# f is close to 1 and approximated by rational functions of t. With z = m·2^k, 1 ≤ m < 2,
-# L = A + B where A = -k·LN2_HI is exact and B is small. r = √L rounded, and rlo is the
-# first-order correction for that rounding.
-function _erfcinv_tail(z::Float64)
-    k = exponent(z)
-    A = -k * LN2_HI
-    B = -fma(k, LN2_LO, log(significand(z)))
-    r = sqrt(A + B)
-    t = inv(r)
-    rlo = (fma(-r, r, A) + B) * (t / 2)
-    if z >= 1e-20
-        # f(t) = c + (t - t0)·R(t)
-        t0 = erfcinv_tail_t0(Float64)
-        c, clo = erfcinv_tail_c(Float64)
-        R = _ratio(t, erfcinv_tail_upper_num(Float64), erfcinv_tail_upper_den(Float64))
-        return fma(r, c, fma(r, fma(t - t0, R, clo), rlo * c))
-    else
-        # f(t) = 1 + R(t)
-        R = _ratio(t, erfcinv_tail_lower_num(Float64), erfcinv_tail_lower_den(Float64))
-        return r + fma(r, R, rlo)
-    end
+# f is close to 1 and approximated by rational functions of t: f(t) = c + (t - t0)·R(t)
+# down to z = 10^-20 for Float64 and over the whole range for Float32, and
+# f(t) = 1 + R(t) below.
+_erfcinv_tail(z::Float64) = z >= 1e-20 ? _erfcinv_tail_upper(z) : _erfcinv_tail_lower(z)
+_erfcinv_tail(z::Float32) = _erfcinv_tail_upper(z)
+
+function _erfcinv_tail_upper(z::T) where {T}
+    r, rlo, t = _sqrt_neglog(z)
+    t0 = erfcinv_tail_t0(T)
+    c, clo = erfcinv_tail_c(T)
+    R = _ratio(t, erfcinv_tail_upper_num(T), erfcinv_tail_upper_den(T))
+    return fma(r, c, fma(r, fma(t - t0, R, clo), rlo * c))
 end
 
-# log(2) = LN2_HI + LN2_LO, with the low 21 bits of LN2_HI zero, so that k·LN2_HI is exact
-# for any Float64 exponent k
-const LN2_HI = 6.93147180369123816490e-01
-const LN2_LO = 1.90821492927058770002e-10
+function _erfcinv_tail_lower(z::T) where {T}
+    r, rlo, t = _sqrt_neglog(z)
+    R = _ratio(t, erfcinv_tail_lower_num(T), erfcinv_tail_lower_den(T))
+    return r + fma(r, R, rlo)
+end
+
+# r + rlo ≈ √L for L = -log(z), and t = 1/r. With z = m·2^k, 1 ≤ m < 2, L = A + B, where
+# A = -k·ln2_hi is exact and B is small. r is √(A + B) rounded, and rlo is the first-order
+# correction for that rounding.
+@inline function _sqrt_neglog(z::T) where {T}
+    ln2_hi, ln2_lo = erfcinv_ln2(T)
+    k = T(exponent(z))
+    A = -k * ln2_hi
+    B = -fma(k, ln2_lo, log(significand(z)))
+    r = sqrt(A + B)
+    t = inv(r)
+    return r, (fma(-r, r, A) + B) * (t / 2), t
+end
 
 # `@inline` keeps the coefficients as immediates; see `_erfcx`.
 @inline _ratio(x, num, den) = @inline(evalpoly(x, num)) / @inline(evalpoly(x, den))
 
-# Pairs (hi, lo) are constants split into a rounded value and its rounding error.
+# Pairs (hi, lo) are constants split into a rounded value and its rounding error, except
+# for `erfcinv_ln2`, whose hi part is shortened so that k·hi is exact for every exponent k.
 erfinv_sqrtpi_2(::Type{Float64}) = (0.886226925452758, -3.8332932499128993e-17)
 erfinv_central_num(::Type{Float64}) =
     (0.00017920672212968204, 0.00679190329674674, 0.049411381284938084, 0.1025745632337478,
@@ -213,6 +176,7 @@ erfinv_mid_num(::Type{Float64}) =
 erfinv_mid_den(::Type{Float64}) =
     (0.00011454702691619906, 0.027269866582344874, 1.2458058973389154, 18.14255547090933,
      99.2233061929752, 209.29992458177438, 155.43341781880426, 29.402387627863156)
+erfcinv_ln2(::Type{Float64}) = (0.6931471805598903, 5.497923018708371e-14)
 erfcinv_tail_t0(::Type{Float64}) = 0.37396018569021433
 erfcinv_tail_c(::Type{Float64}) = (0.8880279032157402, 1.5883968280189635e-17)
 erfcinv_tail_upper_num(::Type{Float64}) =
@@ -228,27 +192,23 @@ erfcinv_tail_lower_den(::Type{Float64}) =
     (1.0, 171.53848282613424, 7638.214559789282, 116837.48249675582, 647232.964559179,
      1.2219368367726314e6, 806655.7185825603, 485981.09220302186)
 
-function _erfcinv(y::Float32)
-    if y > 0.0625f0
-        return erfinv(1.0f0 - y)
-    elseif y <= 0.0f0
-        if y == 0.0f0
-            return Inf32
-        end
-        throw(DomainError(y, "`y` must be nonnegative."))
-    else # Table 50 in Blair et al.
-        t = 1.0f0 / sqrt(-log(y))
-        return @evalpoly(t, 0.15504_70003_116f0,
-                          0.13827_19649_631f1,
-                          0.69096_93488_87f0,
-                         -0.11280_81391_617f1,
-                          0.68054_42468_25f0,
-                         -0.16444_15679_1f0) /
-        (t * @evalpoly(t, 0.15502_48498_22f0,
-                        0.13852_28141_995f1,
-                        0.1f1))
-    end
-end
+erfinv_sqrtpi_2(::Type{Float32}) = (0.88622695f0, -2.66232f-8)
+erfinv_central_num(::Type{Float32}) =
+    (0.014003522f0, 0.115379445f0, 0.100144275f0, 0.0024864418f0)
+erfinv_central_den(::Type{Float32}) =
+    (0.01320935f0, 0.23405145f0, 0.5497842f0, 0.20295502f0)
+erfinv_mid_g0(::Type{Float32}) = (1.2236106f0, 5.883547f-8)
+erfinv_mid_num(::Type{Float32}) =
+    (0.028337149f0, 1.2649472f0, 8.228755f0, 8.974401f0, 0.313507f0)
+erfinv_mid_den(::Type{Float32}) =
+    (0.0067928387f0, 0.5730911f0, 7.429288f0, 21.637548f0, 12.164406f0)
+erfcinv_ln2(::Type{Float32}) = (0.69314575f0, 1.4286068f-6)
+erfcinv_tail_t0(::Type{Float32}) = 0.34948048f0
+erfcinv_tail_c(::Type{Float32}) = (0.8982554f0, 1.696339f-8)
+erfcinv_tail_upper_num(::Type{Float32}) =
+    (-0.2914171f0, -5.0919766f0, -19.451256f0, -13.167293f0, -0.4822186f0)
+erfcinv_tail_upper_den(::Type{Float32}) =
+    (1.0f0, 14.75025f0, 38.04978f0, 23.818216f0, 18.103521f0)
 
 _erfcinv(y::Float16) = Float16(_erfcinv(Float32(y)))
 
