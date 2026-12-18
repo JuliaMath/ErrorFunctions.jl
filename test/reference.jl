@@ -170,6 +170,18 @@
 
         @test erfinv(one(Int))  == erfinv(1.0)
         @test erfcinv(one(Int)) == erfcinv(1.0)
+
+        @test isnan(erfinv(NaN))
+        @test isnan(erfcinv(NaN))
+        @test isequal(erfinv(-0.0), -0.0)
+        @test erfinv(nextfloat(0.0)) === nextfloat(0.0)
+        @test erfcinv(-0.0) === Inf
+        @test erfcinv(2.0) === -Inf
+        @test erfcinv(1.0) === 0.0
+        @test 26 < erfcinv(nextfloat(0.0)) < 28
+        for y in (prevfloat(0.0), nextfloat(2.0), Inf, -Inf)
+            @test_throws "`y` must be in the interval [0, 2]" erfcinv(y)
+        end
     end
 
     @testset "Float16 inverse" begin

@@ -1,5 +1,6 @@
 [deps]
 ErrorFunctions = "2c39ee0e-4d4b-4c01-b2d1-d0afa8f63b50"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [sources]
 ErrorFunctions = {path = ".."}

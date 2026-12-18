@@ -85,6 +85,19 @@ end
             @test maximum(x -> ulps(f(x), fref(x)), filter(<(0), xs)) <= bneg
         end
     end
+    # Inverses: uniform arguments, plus arguments spread logarithmically toward the poles
+    # (through the subnormal range for erfcinv)
+    ys = [[2rand(rng) - 1 for _ in 1:n];
+          [copysign(1 - exp2(-53 * rand(rng)), randn(rng)) for _ in 1:n ÷ 5]]
+    zs = [[2rand(rng) for _ in 1:n];
+          [exp2(-1074 * rand(rng)) for _ in 1:n ÷ 5];
+          [2 - exp2(-53 * rand(rng)) for _ in 1:n ÷ 5]]
+    for (f, args, bound) in ((erfinv, ys, 1.3), (erfcinv, zs, 1.3))
+        @testset "$f" begin
+            fref = bigref(f)
+            @test maximum(y -> ulps(f(y), fref(y)), args) <= bound
+        end
+    end
 end
 
 @testset "special values" begin
