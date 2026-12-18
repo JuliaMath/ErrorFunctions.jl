@@ -1,0 +1,37 @@
+name = "ErrorFunctions"
+uuid = "2c39ee0e-4d4b-4c01-b2d1-d0afa8f63b50"
+version = "0.1.0"
+
+[deps]
+IrrationalConstants = "92d709cd-6900-40b7-9082-c6be49f344b6"
+
+[weakdeps]
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+
+[extensions]
+ErrorFunctionsChainRulesCoreExt = "ChainRulesCore"
+
+[compat]
+Aqua = "0.8.14"
+ChainRulesCore = "1"
+ChainRulesTestUtils = "1"
+ExplicitImports = "1.13.2"
+IrrationalConstants = "0.2"
+OpenLibm_jll = "0.8"
+OpenSpecFun_jll = "0.5"
+Random = "1"
+Test = "1"
+julia = "1.10"
+
+[extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+ChainRulesTestUtils = "cdddcdb0-9152-4a09-a978-84456f9df70a"
+ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
+OpenLibm_jll = "05823500-19ac-5b8b-9628-191a04bc5112"
+OpenSpecFun_jll = "efe28fd5-8261-553b-a9e1-b2916fc3738e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Aqua", "ChainRulesCore", "ChainRulesTestUtils", "ExplicitImports", "OpenLibm_jll", "OpenSpecFun_jll", "Random", "Test"]
