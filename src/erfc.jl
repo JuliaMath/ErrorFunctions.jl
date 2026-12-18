@@ -1,5 +1,6 @@
-# The Float64 and Float32 methods of `_erfc` translate `erfc` and `erfcf` from OpenLibm
-# (src/s_erf.c and src/s_erff.c), which derive from FDLIBM and carry this notice:
+# The Float64 method of `_erfc`, and the |x| < 1/2 branch of the Float32 method, translate
+# `erfc` and `erfcf` from OpenLibm (src/s_erf.c and src/s_erff.c), which derive from FDLIBM
+# and carry this notice:
 #
 # ====================================================
 # Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
@@ -13,10 +14,10 @@
 # The Float32 version was converted from the Float64 one by Ian Lance Taylor,
 # Cygnus Support.
 #
-# Method, for x ≥ 0 (erfc(-x) = 2 - erfc(x)):
+# FDLIBM method, for x ≥ 0 (erfc(-x) = 2 - erfc(x)):
 #   |x| < 0.84375:      erfc(x) = 1 - x - x·R(x²), with R rational
 #   0.84375 ≤ |x| < 1.25: erfc(x) = (1 - c) - P(s)/Q(s), s = |x| - 1, c ≈ erf(1)
-#   1.25 ≤ |x| < 28 (Float64) or 11 (Float32):
+#   1.25 ≤ |x| < 28:
 #       erfc(x) = exp(-x² - 0.5625 + R(1/x²)/S(1/x²)) / x,
 #       with R/S fitted separately below and above 1/0.35. To keep the rounding error of
 #       x² out of the exponential, x is split as z + (x - z), where z has a short enough
@@ -44,8 +45,12 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
 
 # Implementation
 - `Float16`: computed in `Float32`.
-- `Float32`/`Float64`: a translation of `erfcf`/`erfc` from
-  [OpenLibm](https://github.com/JuliaMath/openlibm), which derive from FDLIBM.
+- `Float32`: for ``|x| < 1/2``, a translation of `erfcf` from
+  [OpenLibm](https://github.com/JuliaMath/openlibm), which derives from FDLIBM. Otherwise
+  ``\operatorname{erfc}(|x|) = e^{-x^2} (1 + p) / (1 + 2|x|)``, where
+  ``p = (1 + 2|x|)\operatorname{erfcx}(|x|) - 1`` is a polynomial fit, with intermediates
+  carried in extra precision.
+- `Float64`: a translation of `erfc` from OpenLibm.
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
 """
 erfc(x::Number) = _erfc(float(x))
@@ -115,47 +120,97 @@ function _erfc(x::Float64)
 end
 
 function _erfc(x::Float32)
-    isnan(x) && return x
-    hx = reinterpret(Int32, x)
-    ix = hx & Int32(0x7fffffff)
-    ix >= Int32(0x7f800000) && return hx > 0 ? 0f0 : 2f0
-
-    if ix < Int32(0x3f580000)                    # |x| < 0.84375
-        ix < Int32(0x33800000) && return 1f0 - x # |x| < 2^-24
+    a = abs(x)
+    if a < 0.5f0
+        a < Float32(0x1p-24) && return 1f0 - x
         z = x * x
         r = evalpoly(z, (1.28379166f-1, -3.36030394f-1, -1.86260219f-3))
         s = evalpoly(z, (1f0, 3.12324286f-1, 2.16070302f-2, -1.98859419f-3))
         y = r / s
-        if hx < Int32(0x3e800000)                # x < 1/4, including all negative x
-            return 1f0 - (x + x * y)
-        else
-            return 0.5f0 - (x * y + (x - 0.5f0))
-        end
+        return x < 0.25f0 ? 1f0 - (x + x * y) : 0.5f0 - (x * y + (x - 0.5f0))
+    elseif a < 10.06f0                           # erfc(10.06) < nextfloat(0f0)/2
+        y = _erfc_mid(a)
+        return x > 0 ? y : 2f0 - y
     end
-    if ix < Int32(0x3fa00000)                    # 0.84375 <= |x| < 1.25
-        s = abs(x) - 1f0
-        P = evalpoly(s, (3.64939137f-6, 4.15109694f-1, -1.65179938f-1, 1.10914491f-1))
-        Q = evalpoly(s, (1f0, 6.02074385f-1, 5.35934687f-1, 1.68576106f-1, 5.62181212f-2))
-        erx = 8.42697144f-1                      # erf(1) rounded to 16 bits
-        return hx >= 0 ? (1f0 - erx) - P / Q : 1f0 + (erx + P / Q)
-    end
-    if ix < Int32(0x41300000)                    # |x| < 11
-        a = abs(x)
-        s = 1f0 / (a * a)
-        if ix < Int32(0x4036db6d)                # |x| < 1/0.35
-            R = evalpoly(s, (-9.87132732f-3, -5.53605914f-1, -2.17589188f0, -1.43268085f0))
-            S = evalpoly(s, (1f0, 5.45995426f0, 6.69798088f0, 1.43113089f0, -5.77397496f-2))
-        else
-            hx < 0 && ix >= Int32(0x40a00000) && return 2f0   # x <= -5
-            R = evalpoly(s, (-9.86494310f-3, -6.25171244f-1, -6.16498327f0, -1.66696873f1,
-                             -9.53764343f0))
-            S = evalpoly(s, (1f0, 1.26884899f1, 4.51839523f1, 4.72810211f1, 8.93033314f0))
-        end
-        z = reinterpret(Float32, reinterpret(UInt32, a) & 0xffffe000)
-        r = exp(-z * z - 0.5625f0) * exp((z - a) * (z + a) + R / S)
-        return hx > 0 ? r / a : 2f0 - r / a
-    end
-    return hx > 0 ? 0f0 : 2f0
+    isnan(x) && return x
+    return x > 0 ? 0f0 : 2f0
+end
+
+# Float32 erfc(a) for 1/2 ≤ a < 10.06:
+#
+#   erfc(a) = exp(-a²)·(1 + p)/(1 + 2a),   p = (1 + 2a)·erfcx(a) - 1 ∈ [0.13, 0.29],
+#
+# with p a polynomial in q = (a - 5/2)/(a + 5/2), and exp(-a²) = 2^-k·exp(r + rlo), where
+# a² = h + l exactly, k = round(h/log(2)), r = k·log(2)_hi - h (exact) and
+# rlo = k·log(2)_lo - l. gen/erfc.jl generates the coefficients.
+# Each of e = exp(r + rlo) - 1, p, (1 + e)(1 + p) - 1 and 1/(1 + 2a) is carried as an
+# unevaluated sum of two floats, using `fma` for exact products and `two_sum` for exact
+# sums. Apart from the final addition, rounding errors enter only through terms that are
+# small compared with the result.
+erfc_ln2(::Type{Float32}) = (0.6931472f0, -1.9046542f-9)
+# (expm1(r) - r - r²/2)/r³ on |r| ≤ 0.36
+erfc_expm1_poly(::Type{Float32}) =
+    (0.16666666f0, 0.04166645f0, 0.008333433f0, 0.0013936749f0, 0.00019822788f0)
+# p = p0 + q·P(q); p0 as a sum of two floats
+erfc_p0(::Type{Float32}) = (0.2648382f0, -5.7094813f-9)
+erfc_p_poly(::Type{Float32}) =
+    (-0.12235677f0, -0.099024385f0, 0.15763031f0, -0.10297039f0, 0.03275556f0,
+     0.0009571584f0, -0.004349045f0, 0.00041324034f0, 0.00053567457f0)
+
+# s + t = a + b exactly
+@inline function two_sum(a, b)
+    s = a + b
+    bb = s - a
+    return s, (a - (s - bb)) + (b - bb)
+end
+
+# s + t = a + b exactly, provided |a| ≥ |b|
+@inline function fast_two_sum(a, b)
+    s = a + b
+    return s, b - (s - a)
+end
+
+pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
+
+function _erfc_mid(a::T) where {T}
+    # exp(-a²) = 2^-k·(1 + eh + el)
+    ln2hi, ln2lo = erfc_ln2(T)
+    h = a * a
+    l = fma(a, a, -h)
+    k = round(h * T(1.4426950408889634))        # h/log(2)
+    r = fma(k, ln2hi, -h)
+    rlo = fma(k, ln2lo, -l)
+    r2 = r * r
+    eh, el = fast_two_sum(r, r2 / 2)
+    el += fma(r2 * r, evalpoly(r, erfc_expm1_poly(T)), fma(r, r, -r2) / 2)
+    el += fma(eh + el, rlo, rlo)                 # exp(r + rlo) = exp(r)·(1 + rlo)
+    # q = (a - K)/(a + K), corrected for the rounding of numerator, denominator and quotient
+    K = T(2.5)
+    nh, nl = two_sum(a, -K)
+    dh, dl = two_sum(a, K)
+    idh = 1 / dh
+    q = nh * idh
+    q = fma(fma(-q, dh, nh) + (nl - q * dl), idh, q)
+    # p = ph + pt
+    p0h, p0l = erfc_p0(T)
+    ph, pt = fast_two_sum(p0h, fma(q, evalpoly(q, erfc_p_poly(T)), p0l))
+    # (1 + e)(1 + p) = 1 + wh + wl
+    ep = eh * ph
+    s1, t1 = two_sum(eh, ph)
+    s2, t2 = two_sum(s1, ep)
+    tail = (t1 + t2) + (fma(eh, ph, -ep) + (fma(el, ph, el) + fma(eh, pt, pt)))
+    wh, wl = two_sum(s2, tail)
+    # 1/(1 + 2a) = ih + il
+    Dh, Dl = fast_two_sum(2a, one(T))           # 2a ≥ 1
+    ih = 1 / Dh
+    il = ih * (fma(-ih, Dh, one(T)) - ih * Dl)
+    # y = (1 + wh + wl)·(ih + il)
+    m = ih * wh
+    s, t = fast_two_sum(ih, m)                  # |wh| < 1
+    y = s + (t + (fma(ih, wh, -m) + fma(ih, wl, il * (1 + wh))))
+    # 2^-k·y, in two steps because 2^-k can be below floatmin(T)
+    n = unsafe_trunc(Int, k)
+    return y * pow2(T, -(n >> 1)) * pow2(T, (n >> 1) - n)
 end
 
 _erfc(x::Float16) = Float16(_erfc(Float32(x)))

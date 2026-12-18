@@ -53,7 +53,7 @@ end
     pos = (0x00000000, 0x7f800000)    # +0.0 through +Inf
     neg = (0x80000000, 0xff800000)    # -0.0 through -Inf
     for (f, ref, bpos, bneg) in ((erf, ref_erf, 1.15, 1.15),
-                                 (erfc, ref_erfc, 3.05, 0.95),
+                                 (erfc, ref_erfc, 0.85, 0.8),
                                  (erfcx, ref_erfcx, 1.55, 1.95))
         @testset "$f" begin
             mpos, xpos = scan(f, ref, pos...; step)
