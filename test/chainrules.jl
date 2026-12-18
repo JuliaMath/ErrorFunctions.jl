@@ -5,6 +5,8 @@
         test_scalar(erfcx, x)
         test_scalar(logerfc, x)
         test_scalar(logerfcx, x)
+        test_scalar(erfi, x)
+        test_scalar(dawson, x)
         if 0 < x < 1
             test_scalar(erfinv, x)
             test_scalar(erfcinv, x)

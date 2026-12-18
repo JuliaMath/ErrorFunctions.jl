@@ -171,6 +171,7 @@ end
 end
 
 pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
+pow2(::Type{Float64}, n::Integer) = reinterpret(Float64, (n % Int64 + Int64(1023)) << 52)
 
 function _erfc_mid(a::T) where {T}
     # exp(-a²) = 2^-k·(1 + eh + el)

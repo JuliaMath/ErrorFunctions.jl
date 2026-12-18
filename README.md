@@ -9,6 +9,8 @@ arguments:
 | `erf(x, y)` | `erf(y) - erf(x)`, computed accurately |
 | `erfc(x)` | `1 - erf(x)` |
 | `erfcx(x)` | `exp(x^2) * erfc(x)` |
+| `erfi(x)` | (2/√π) ∫₀ˣ exp(t²) dt |
+| `dawson(x)` | exp(−x²) ∫₀ˣ exp(t²) dt |
 | `erfinv(x)`, `erfcinv(x)` | inverses of `erf` and `erfc` |
 | `logerfc(x)`, `logerfcx(x)` | `log(erfc(x))`, `log(erfcx(x))` |
 | `logerf(x, y)` | `log(erf(x, y))` |
@@ -25,8 +27,10 @@ Maximum error in units of the last place:
 | | `Float32`, x ≥ 0 | `Float32`, x < 0 | `Float64`, x ≥ 0 | `Float64`, x < 0 |
 |---|---|---|---|---|
 | `erf` | 1.15 | 1.15 | 0.80 | 0.80 |
-| `erfc` | 3.03 | 0.91 | 2.63 | 0.83 |
+| `erfc` | 0.83 | 0.78 | 2.63 | 0.83 |
 | `erfcx` | 1.54 | 1.94 | 1.35 | 1.92 |
+| `erfi` | 0.85 | 0.85 | 0.75 | 0.75 |
+| `dawson` | 0.79 | 0.79 | 0.69 | 0.69 |
 
 `Float32` values are from all inputs; `Float64` values are the largest seen in 10⁶
 random samples, so the true maxima may be somewhat higher. The `x < 0` branch of

@@ -15,6 +15,8 @@ using OpenSpecFun_jll: libopenspecfun
 ref_erf(x::Float64) = ccall((:erf, libopenlibm), Float64, (Float64,), x)
 ref_erfc(x::Float64) = ccall((:erfc, libopenlibm), Float64, (Float64,), x)
 ref_erfcx(x::Float64) = ccall((:Faddeeva_erfcx_re, libopenspecfun), Float64, (Float64,), x)
+ref_erfi(x::Float64) = ccall((:Faddeeva_erfi_re, libopenspecfun), Float64, (Float64,), x)
+ref_dawson(x::Float64) = ccall((:Faddeeva_Dawson_re, libopenspecfun), Float64, (Float64,), x)
 
 const EXHAUSTIVE = get(ENV, "ERRORFUNCTIONS_EXHAUSTIVE", "false") == "true"
 
@@ -54,7 +56,9 @@ end
     neg = (0x80000000, 0xff800000)    # -0.0 through -Inf
     for (f, ref, bpos, bneg) in ((erf, ref_erf, 1.15, 1.15),
                                  (erfc, ref_erfc, 0.85, 0.8),
-                                 (erfcx, ref_erfcx, 1.55, 1.95))
+                                 (erfcx, ref_erfcx, 1.55, 1.95),
+                                 (erfi, ref_erfi, 0.85, 0.85),
+                                 (dawson, ref_dawson, 0.8, 0.8))
         @testset "$f" begin
             mpos, xpos = scan(f, ref, pos...; step)
             mneg, xneg = scan(f, ref, neg...; step)
@@ -78,7 +82,8 @@ end
 
 @testset "Float16 accuracy" begin
     xs = filter(!isnan, reinterpret.(Float16, 0x0000:0xffff))
-    for (f, ref) in ((erf, ref_erf), (erfc, ref_erfc), (erfcx, ref_erfcx))
+    for (f, ref) in ((erf, ref_erf), (erfc, ref_erfc), (erfcx, ref_erfcx), (erfi, ref_erfi),
+                     (dawson, ref_dawson))
         @test maximum(x -> ulps(f(x), ref(Float64(x))), xs) <= 1
     end
 end
@@ -89,7 +94,8 @@ end
     xs = [[30 * (2rand(rng) - 1) for _ in 1:n];
           [copysign(exp2(-60 * rand(rng)), randn(rng)) for _ in 1:n ÷ 5]]
     bigref(f) = x -> setprecision(() -> f(big(x)), BigFloat, 160)
-    for (f, bpos, bneg) in ((erf, 1.0, 1.0), (erfc, 2.7, 1.0), (erfcx, 1.5, 2.0))
+    for (f, bpos, bneg) in ((erf, 1.0, 1.0), (erfc, 2.7, 1.0), (erfcx, 1.5, 2.0),
+                            (erfi, 0.85, 0.85), (dawson, 0.8, 0.8))
         @testset "$f" begin
             fref = bigref(f)
             @test maximum(x -> ulps(f(x), fref(x)), filter(>=(0), xs)) <= bpos
@@ -133,6 +139,25 @@ end
         end
         # 2exp(x²) overflows
         @test erfcx(-sqrt(floatmax(T))) === T(Inf)
+
+        @test isnan(erfi(T(NaN)))
+        @test isnan(dawson(T(NaN)))
+        @test erfi(T(Inf)) === T(Inf)
+        @test erfi(T(-Inf)) === T(-Inf)
+        @test dawson(T(Inf)) === zero(T)
+        @test dawson(T(-Inf)) === -zero(T)
+        for z in (zero(T), -zero(T), nextfloat(zero(T)), -nextfloat(zero(T)))
+            @test erfi(z) === z
+            @test dawson(z) === z
+        end
+        # dawson(x) ~ 1/(2x), without intermediate overflow; the second result is subnormal
+        for x in (sqrt(floatmax(T)), floatmax(T))
+            @test ulps(dawson(x), inv(2 * big(x))) <= 1
+            @test dawson(-x) === -dawson(x)
+        end
+        # erfi(x) ~ exp(x²)/(x√π) overflows between these arguments
+        xo = T == Float16 ? (T(3.59), T(3.592)) : T == Float32 ? (9.56f0, 9.57f0) : (26.71, 26.72)
+        @test isfinite(erfi(xo[1])) && erfi(xo[2]) === T(Inf) && erfi(-xo[2]) === T(-Inf)
     end
 end
 

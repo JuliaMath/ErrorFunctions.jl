@@ -47,6 +47,12 @@
             @test @inferred(erfcx(T(1))) isa T
             @test erfcx(T(1)) ≈ T(0.42758357615580700442) rtol=2*eps(T)
 
+            @test @inferred(erfi(T(1))) isa T
+            @test erfi(T(1)) ≈ T(1.6504257587975428760) rtol=2*eps(T)
+
+            @test @inferred(dawson(T(1))) isa T
+            @test dawson(T(1)) ≈ T(0.53807950691276841914) rtol=2*eps(T)
+
             @test @inferred(logerfc(T(1))) isa T
             @test logerfc(T(-100)) ≈ T(0.6931471805599453) rtol=2*eps(T)
             @test logerfc(T(1000)) ≈ T(-1.0000074801207219e6) rtol=2*eps(T)
@@ -120,6 +126,25 @@
             @test vals ≈ refs rtol=eps(BigFloat)
         end
 
+        @test erfi(BigFloat(1)) ≈ 1.6504257587975428760 rtol=2*eps()
+        @test dawson(BigFloat(1)) ≈ 0.53807950691276841914 rtol=2*eps()
+        # Each precision uses the power series below x² = p + 16 (plus guard bits) and the
+        # asymptotic series above; the 2048-bit reference uses the power series throughout.
+        for p in (24, 53, 256, 1000), s in (-5.5, 1e-30, 0.3, 3.1, 7.2, 8.4, 15.7, 16.4, 31.6, 33.0)
+            setprecision(BigFloat, p) do
+                x = BigFloat(s) * (1 + BigFloat(π)/97)
+                ref = setprecision(() -> dawson(BigFloat(x)), BigFloat, 2048)
+                @test dawson(x) ≈ ref rtol=eps(BigFloat)
+                ref = setprecision(() -> erfi(BigFloat(x)), BigFloat, 2048)
+                @test erfi(x) ≈ ref rtol=eps(BigFloat)
+            end
+        end
+        @test dawson(big(1e10)) ≈ 5.00000000000000000025e-11 rtol=2*eps()
+        @test isnan(dawson(BigFloat(NaN)))
+        @test isnan(erfi(BigFloat(NaN)))
+        @test dawson(BigFloat(Inf)) == 0
+        @test erfi(BigFloat(-Inf)) == -Inf
+
         @test logerfc(BigFloat(1000, precision=100)) ≈ -1.0000074801207219e6 rtol=2*eps(Float64)
         @test isnan(logerfc(BigFloat(NaN)))
 
@@ -143,6 +168,8 @@
         @test_throws MethodError erf(NotAFloat())
         @test_throws MethodError erfc(NotAFloat())
         @test_throws MethodError erfcx(NotAFloat())
+        @test_throws MethodError erfi(NotAFloat())
+        @test_throws MethodError dawson(NotAFloat())
         @test_throws MethodError erfinv(NotAFloat())
         @test_throws MethodError erfcinv(NotAFloat())
     end
