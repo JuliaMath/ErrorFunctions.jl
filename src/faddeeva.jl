@@ -62,12 +62,6 @@ for f in (:_faddeeva, :_erf, :_erfc, :_erfcx, :_erfi, :_dawson)
     @eval $f(z::Complex{Float16}) = Complex{Float16}($f(Complex{Float32}(z)))
 end
 
-# p + e = a·b exactly
-@inline function two_prod(a, b)
-    p = a * b
-    return p, fma(a, b, -p)
-end
-
 # Base computes sincos(::Float32) and sincospi(::Float32) in Float64, which is slow here.
 # `_sincos` returns NaN for infinite x instead of throwing an error.
 @inline _sincos(x::Float64) = isfinite(x) ? sincos(x) : (NaN, NaN)
@@ -123,19 +117,6 @@ end
         e = isfinite(e) ? fma(e, rl / 2, e) : e
         return (e * uv) * e
     end
-end
-
-# exp(-x²) and exp(x²) for real x, with the rounding error of x² kept out of `exp`.
-@inline function _expmsq(x::T) where {T<:Union{Float32,Float64}}
-    h, l = two_prod(x, x)
-    h > 746 && return zero(T)              # exp(-h) underflows, and l may be NaN
-    e = exp(-h)
-    return fma(-e, l, e)
-end
-@inline function _expsq(x::T) where {T<:Union{Float32,Float64}}
-    h, l = two_prod(x, x)
-    e = exp(h)
-    return isfinite(e) ? fma(e, l, e) : e
 end
 
 const ISPI = 0.56418958354775628694807945156       # 1/√π

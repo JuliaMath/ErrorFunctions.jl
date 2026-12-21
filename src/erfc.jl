@@ -163,48 +163,11 @@ end
 # unevaluated sum of two floats, using `fma` for exact products and `two_sum` for exact
 # sums. Apart from the final addition, rounding errors enter only through terms that are
 # small compared with the result.
-exp_ln2(::Type{Float32}) = (0.6931472f0, -1.9046542f-9)
-# (expm1(r) - r - r²/2)/r³ on |r| ≤ 0.36
-exp_expm1_poly(::Type{Float32}) =
-    (0.16666666f0, 0.04166645f0, 0.008333433f0, 0.0013936749f0, 0.00019822788f0)
 # p = p0 + q·P(q); p0 as a sum of two floats
 erfc_p0(::Type{Float32}) = (0.2648382f0, -5.7094813f-9)
 erfc_p_poly(::Type{Float32}) =
     (-0.12235677f0, -0.099024385f0, 0.15763031f0, -0.10297039f0, 0.03275556f0,
      0.0009571584f0, -0.004349045f0, 0.00041324034f0, 0.00053567457f0)
-
-# s + t = a + b exactly
-@inline function two_sum(a, b)
-    s = a + b
-    bb = s - a
-    return s, (a - (s - bb)) + (b - bb)
-end
-
-# s + t = a + b exactly, provided |a| ≥ |b|
-@inline function fast_two_sum(a, b)
-    s = a + b
-    return s, b - (s - a)
-end
-
-pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
-pow2(::Type{Float64}, n::Integer) = reinterpret(Float64, (n % Int64 + Int64(1023)) << 52)
-
-# exp(h + l) = 2^k·(1 + eh + el), for |h| ≤ erfi_xmax(T)² and |l| ≤ ulp(h)/2, with
-# eh + el = exp(r) - 1 carried as an unevaluated sum of two floats. Here
-# k = round(h/log(2)), r = h - k·log(2)_hi is exact (|r| ≤ 0.36, and r is a multiple of
-# ulp(1/2)), and rlo = l - k·log(2)_lo enters to first order. expm1(r) = r + r²/2 + r³·Q(r),
-# with Q a polynomial. Used for exp(-a²) in erfc and exp(a²) in erfi.
-@inline function _exp_parts(h::T, l::T) where {T}
-    ln2hi, ln2lo = exp_ln2(T)
-    k = round(h * T(1.4426950408889634))        # h/log(2)
-    r = fma(-k, ln2hi, h)
-    rlo = fma(-k, ln2lo, l)
-    r2 = r * r
-    eh, el = fast_two_sum(r, r2 / 2)
-    el += fma(r2 * r, @inline(evalpoly(r, exp_expm1_poly(T))), fma(r, r, -r2) / 2)
-    el += fma(eh + el, rlo, rlo)                 # exp(r + rlo) = exp(r)·(1 + rlo)
-    return k, eh, el
-end
 
 function _erfc_mid(a::T) where {T}
     # exp(-a²) = 2^k·(1 + eh + el)

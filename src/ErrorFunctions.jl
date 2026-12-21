@@ -10,6 +10,7 @@ export erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc, loger
 # global passed by pointer through an address-space cast, which the Khronos SPIR-V/LLVM
 # translator (one of GPUCompiler's two SPIR-V backends) rejects.
 
+include("exp_utils.jl")
 include("erf.jl")
 include("erfc.jl")
 include("erfcx.jl")
