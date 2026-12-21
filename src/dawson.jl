@@ -100,12 +100,12 @@ _dawson_deriv(x::Float16, D::Float16) = Float16(_dawson_deriv(Float32(x), Float3
     s, sl = two_prod(a, a)
     kh, kl = dawson_2_3(T)
     r = fma(s * s, @inline(evalpoly(s, dawson_small(T))), -fma(s, kl, sl * kh))
-    p = -s * kh
+    p, pl = two_prod(-s, kh)
     ch, cl = fast_two_sum(p, r)
-    cl += fma(-s, kh, -p)
-    m = a * ch
+    cl += pl
+    m, ml = two_prod(a, ch)
     y, yl = fast_two_sum(a, m)
-    return y + (yl + (fma(a, ch, -m) + a * cl))
+    return y + (yl + (ml + a * cl))
 end
 
 function _erfi(x::T) where {T<:Union{Float32,Float64}}
@@ -115,13 +115,13 @@ function _erfi(x::T) where {T<:Union{Float32,Float64}}
     Kh, Kl = erfi_2_sqrtpi(T)
     q, r = _dawson_parts(a)
     # (2/√π)·dawson(a) = ph + pl
-    ph = q * Kh
-    pl = fma(q, Kh, -ph) + fma(q, Kl, r * Kh)
+    ph, pl = two_prod(q, Kh)
+    pl += fma(q, Kl, r * Kh)
     # exp(a²)·(ph + pl) = 2^k·(1 + eh + el)·(ph + pl)
     k, eh, el = _exp_parts(two_prod(a, a)...)
-    m = eh * ph
+    m, ml = two_prod(eh, ph)
     y, yl = fast_two_sum(ph, m)                  # |eh| < 1/2
-    y += yl + (fma(eh, ph, -m) + fma(el, ph, pl * (1 + eh)))
+    y += yl + (ml + fma(el, ph, pl * (1 + eh)))
     return copysign(_mul_pow2(y, k), x)
 end
 
@@ -134,14 +134,14 @@ end
     Kh, Kl = erfi_2_sqrtpi(T)
     kh, kl = erfi_2_3sqrtpi(T)
     r = fma(s * s, @inline(evalpoly(s, erfi_small(T))), fma(s, kl, sl * kh))
-    p = s * kh
+    p, pl = two_prod(s, kh)
     ch, cl = fast_two_sum(p, r)
-    cl += fma(s, kh, -p)
+    cl += pl
     gh, gl = fast_two_sum(Kh, ch)
     gl += Kl + cl
     b = a * pow2(T, precision(T) + 2)
-    m = b * gh
-    y = m + (fma(b, gh, -m) + b * gl)
+    m, ml = two_prod(b, gh)
+    y = m + (ml + b * gl)
     return y * pow2(T, -precision(T) - 2)
 end
 

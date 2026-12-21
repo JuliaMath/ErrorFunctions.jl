@@ -38,9 +38,9 @@ end
     k = round(h * T(1.4426950408889634))        # h/log(2)
     r = fma(-k, ln2hi, h)
     rlo = fma(-k, ln2lo, l)
-    r2 = r * r
+    r2, r2l = two_prod(r, r)
     eh, el = fast_two_sum(r, r2 / 2)
-    el += fma(r2 * r, @inline(evalpoly(r, exp_expm1_poly(T))), fma(r, r, -r2) / 2)
+    el += fma(r2 * r, @inline(evalpoly(r, exp_expm1_poly(T))), r2l / 2)
     el += fma(eh + el, rlo, rlo)                 # exp(r + rlo) = exp(r)·(1 + rlo)
     return k, eh, el
 end

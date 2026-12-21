@@ -184,19 +184,19 @@ function _erfc_mid(a::T) where {T}
     p0h, p0l = erfc_p0(T)
     ph, pt = fast_two_sum(p0h, fma(q, @inline(evalpoly(q, erfc_p_poly(T))), p0l))
     # (1 + e)(1 + p) = 1 + wh + wl
-    ep = eh * ph
+    ep, epl = two_prod(eh, ph)
     s1, t1 = two_sum(eh, ph)
     s2, t2 = two_sum(s1, ep)
-    tail = (t1 + t2) + (fma(eh, ph, -ep) + (fma(el, ph, el) + fma(eh, pt, pt)))
+    tail = (t1 + t2) + (epl + (fma(el, ph, el) + fma(eh, pt, pt)))
     wh, wl = two_sum(s2, tail)
     # 1/(1 + 2a) = ih + il
     Dh, Dl = fast_two_sum(2a, one(T))           # 2a ≥ 1
     ih = 1 / Dh
     il = ih * (fma(-ih, Dh, one(T)) - ih * Dl)
     # y = (1 + wh + wl)·(ih + il)
-    m = ih * wh
+    m, ml = two_prod(ih, wh)
     s, t = fast_two_sum(ih, m)                  # |wh| < 1
-    y = s + (t + (fma(ih, wh, -m) + fma(ih, wl, il * (1 + wh))))
+    y = s + (t + (ml + fma(ih, wl, il * (1 + wh))))
     return _mul_pow2(y, k)
 end
 
