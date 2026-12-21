@@ -49,7 +49,7 @@ julia> erf(5.0, 6.0)         # erf(6.0) - erf(5.0) == 1.5374368445009168e-12
 1.5374382746913223e-12
 
 julia> erf(0.5 + 1im)
-1.204847558314218 + 1.024400881608446im
+1.2048475583142182 + 1.024400881608446im
 
 julia> erfcinv(1e-300)
 26.209469960516124
@@ -57,8 +57,9 @@ julia> erfcinv(1e-300)
 
 ## Accuracy
 
-For real `Float32` and `Float64` arguments, the maximum errors range from 0.69 to 2.63
-ulp, depending on the function and type. For `ComplexF64` arguments, the normwise relative error
+For real `Float32` and `Float64` arguments, the maximum errors of `erf`, `erfc`, `erfcx`,
+`erfi`, `dawson`, `erfinv` and `erfcinv` range from 0.72 to 2.74 ulp, depending on the
+function and type. For `ComplexF64` arguments, the normwise relative error
 is at most about 5 eps where the functions are well-conditioned. See the
 [documentation](https://JuliaMath.github.io/ErrorFunctions.jl/stable/accuracy/) for
 details.

@@ -56,7 +56,7 @@ end
 lo(deg) = fit_mono(g, -1, 0, deg)                 # in q
 hi(deg) = fit_mono(t -> g(1 - t), 0, 1, deg)      # in t
 
-for (T, dlo, dhi) in ((Float64, 18, 17), (Float32, 10, 9))
+for (T, dlo, dhi) in ((Float64, 16, 16), (Float32, 9, 8))
     println("erfcx_poly_lo(::Type{$T}) = (", join(repr.(T.(lo(dlo))), ", "), ")")
     println("erfcx_poly_hi(::Type{$T}) = (", join(repr.(T.(hi(dhi))), ", "), ")")
 end
