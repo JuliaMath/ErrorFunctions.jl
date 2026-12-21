@@ -137,6 +137,9 @@ end
         end
         @test worst <= 1
     end
+    # The trapezoidal sum and its pole correction partly cancel here
+    z = complex(0.03081213544972119, 0.8758249173110998)
+    @test normwise(erfc(z), ref_complex(erfc, z)) <= 2
     # ComplexF32 is computed in ComplexF64, so its error is that of the final rounding.
     zs32 = ComplexF64.(ComplexF32.(complex_samples(rng, n ÷ 4)))
     refs32 = complex_refs(zs32)

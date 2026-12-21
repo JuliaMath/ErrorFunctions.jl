@@ -263,7 +263,8 @@ function _erfc(z::Complex{Float64})
     iszero(y) && return Complex(erfc(x), -y)            # preserves the sign of zero
     (y - x) * (x + y) < -750 && return Complex(x >= 0 ? 0.0 : 2.0)
     (isnan(x) || isnan(y)) && return Complex(NaN, NaN)
-    abs2(z) < 0.25 && return 1 - _erf_taylor(z)         # cancels for larger z
+    # as in `_erf`, except where 1 - erf(z) cancels
+    x < 0.5 && 2x * x + y * y < 1.5 && return 1 - _erf_taylor(z)
     if x > 0
         eR, Q, _ = _erfc_parts(x, y)
         return eR + Q
