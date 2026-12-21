@@ -26,4 +26,7 @@ function _logerfcx_deriv(x::Real, Ω)
     return _erfcx_deriv(float(x), E) / E
 end
 
+# erfcx'(x) is subnormal in Float16 for large x, so the quotient is formed in Float32
+_logerfcx_deriv(x::Float16, Ω::Float16) = Float16(_logerfcx_deriv(Float32(x), Float32(Ω)))
+
 end # module

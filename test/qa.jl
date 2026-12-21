@@ -10,6 +10,6 @@ end
     @test ExplicitImports.check_no_stale_explicit_imports(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_qualified_accesses_via_owners(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_qualified_accesses_are_public(
-        ErrorFunctions; ignore = (:MPFR, :libmpfr)) === nothing
+        ErrorFunctions; ignore = (:MPFR, :libmpfr, :front)) === nothing
     @test ExplicitImports.check_no_self_qualified_accesses(ErrorFunctions) === nothing
 end

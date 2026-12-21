@@ -27,9 +27,10 @@
         (dawson, 64, x -> 1 - 2x * dawson(x)),
     )
     setprecision(BigFloat, 1024) do
-        for (f, tol, ref) in refs, T in (Float32, Float64)
+        for (f, tol, ref) in refs, T in (Float16, Float32, Float64)
             for x in T.((-3.0, -0.5, 0.1, 0.5, 2.0, 3.9, 4.1, 7.0, 30.0, 1e3, 1e8, 1e15))
                 r = T(ref(big(x)))
+                isfinite(r) || continue
                 d = @inferred deriv(f, x)
                 @test d isa T
                 @test abs(d - r) <= tol * eps(r)
