@@ -46,7 +46,10 @@ except where that component is itself ill-conditioned: the imaginary part of `da
 ``0.8 < |x| < 1.1``, around the zero of its derivative at ``|x| = 0.924``, and the real
 part of `faddeeva` for ``y < 0``, where it is the difference of two nearly equal terms.
 
-`ComplexF32` and `ComplexF16` arguments are computed in `ComplexF64` and rounded.
+For `ComplexF32` arguments, the errors are similar in units of the `Float32` precision. In
+9·10⁶ random samples per function, compared with the `ComplexF64` results, the normwise
+relative error was at most 5 eps where ``\kappa \le 4``. `ComplexF16` arguments are
+computed in `ComplexF32` and rounded.
 
 ## GPUs
 

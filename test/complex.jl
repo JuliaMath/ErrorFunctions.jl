@@ -129,23 +129,25 @@ end
     # condition number of f near its zeros and where e^{±z²} and w cancel.
     rng = Xoshiro(20261218)
     n = EXHAUSTIVE ? 20_000 : 600
-    zs = complex_samples(rng, n)
-    refs = complex_refs(zs)
-    for (j, f) in enumerate(CFUNS)
-        worst = maximum(eachindex(zs)) do i
-            normwise(f(zs[i]), refs[i, j]) / (5 + condition(f, zs[i], refs[i, j]) / 8)
+    for T in (Float64, Float32)
+        zs = Complex{T}.(complex_samples(rng, n))
+        refs = complex_refs(zs)
+        for (j, f) in enumerate(CFUNS)
+            worst = maximum(eachindex(zs)) do i
+                normwise(f(zs[i]), refs[i, j]) / (5 + condition(f, zs[i], refs[i, j]) / 8)
+            end
+            @test worst <= 1
         end
-        @test worst <= 1
     end
     # The trapezoidal sum and its pole correction partly cancel here
     z = complex(0.03081213544972119, 0.8758249173110998)
     @test normwise(erfc(z), ref_complex(erfc, z)) <= 2
-    # ComplexF32 is computed in ComplexF64, so its error is that of the final rounding.
-    zs32 = ComplexF64.(ComplexF32.(complex_samples(rng, n ÷ 4)))
-    refs32 = complex_refs(zs32)
-    for (j, f) in enumerate(CFUNS)
-        e = maximum(i -> normwise(f(ComplexF32(zs32[i])), refs32[i, j]), eachindex(zs32))
-        @test e <= 1
+    # Float32 kernels for sin and cos, absolute error
+    @test all(range(-1000.0f0, 1000.0f0, length = 10^5)) do x
+        maximum(abs, ErrorFunctions._sincos(x) .- sincos(Float64(x))) <= eps(Float32)
+    end
+    @test all(range(-1.0f0, 1.0f0, length = 10^5)) do x
+        maximum(abs, ErrorFunctions._sincospi(x) .- sincospi(Float64(x))) <= eps(Float32)
     end
     # Componentwise error near the axes, in ulps of each component. (Near the imaginary
     # axis, Re erfc(z) = 1 - Re erf(z) can cancel, so erfc is omitted there.)
@@ -153,7 +155,11 @@ end
                          exp10(-25 + 24rand(rng))) for _ in 1:n÷2]
     near_imag = [complex(exp10(-25 + 24.7rand(rng)),
                          copysign(exp10(-1 + 2rand(rng)), randn(rng))) for _ in 1:n÷2]
-    for (zs, fs) in ((near_real, (erf, erfc, erfcx, erfi, faddeeva)), (near_imag, (erf,)))
+    # Float32 results overflow or underflow for |z| > 9
+    f32(zs) = ComplexF32.(filter(z -> abs(z) < 9, zs))
+    real_fs = (erf, erfc, erfcx, erfi, faddeeva)
+    for (zs, fs) in ((near_real, real_fs), (near_imag, (erf,)),
+                     (f32(near_real), real_fs), (f32(near_imag), (erf,)))
         refs = complex_refs(zs)
         for f in fs
             j = findfirst(==(f), CFUNS)
@@ -168,13 +174,15 @@ end
     # error is bounded relative to y instead.
     zs = [near_real; [complex(copysign(0.3 + 2.7rand(rng), randn(rng)),
                               copysign(exp10(-25 + 24rand(rng)), randn(rng))) for _ in 1:n]]
-    errs = map(zs) do z
-        ref = ref_complex(dawson, z)
-        fz = dawson(z)
-        e = 0.8 < abs(real(z)) < 1.1 ?
-            Float64(abs(imag(fz) - imag(ref)) / abs(imag(z))) / eps() :
-            ulps(imag(fz), imag(ref))
-        max(ulps(real(fz), real(ref)), e)
+    for zs in (zs, f32(zs))
+        errs = map(zs) do z
+            ref = ref_complex(dawson, z)
+            fz = dawson(z)
+            e = 0.8 < abs(real(z)) < 1.1 ?
+                Float64(abs(imag(fz) - imag(ref)) / abs(imag(z))) / eps(real(typeof(z))) :
+                ulps(imag(fz), imag(ref))
+            max(ulps(real(fz), real(ref)), e)
+        end
+        @test maximum(errs) <= 10
     end
-    @test maximum(errs) <= 10
 end

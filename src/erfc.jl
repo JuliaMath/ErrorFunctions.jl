@@ -54,8 +54,8 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
   carried in extra precision.
 - `Float64`: a translation of `erfc` from OpenLibm.
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
-- `Complex`: from [`faddeeva`](@ref); `ComplexF16` and `ComplexF32` are computed in
-  `ComplexF64`.
+- `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
+  `ComplexF16` is computed in `ComplexF32`.
 """
 erfc(x::Number) = _erfc(float(x))
 
