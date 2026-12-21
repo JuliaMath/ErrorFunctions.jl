@@ -42,10 +42,9 @@ amplified by ``\kappa``; there, the error stayed below 3.6 eps plus ``\kappa/8``
 
 Near the real axis (``10^{-25} \le |y| \le 0.1`` and ``10^{-3} \le |x| \le 32`` for
 ``z = x + iy``, 6·10³ samples), each component of the result has an error of at most 7 ulp,
-with two exceptions. The imaginary part of `dawson` loses accuracy for
-``0.5 < |x| < 2``, around the zero of its derivative at ``|x| = 0.924``: its error is
-unbounded in ulps at the zero, and reaches 25 ulp for ``|x| > 1.25``. The real part of
-`faddeeva` for ``y < 0`` is the difference of two nearly equal terms.
+except where that component is itself ill-conditioned: the imaginary part of `dawson` for
+``0.8 < |x| < 1.1``, around the zero of its derivative at ``|x| = 0.924``, and the real
+part of `faddeeva` for ``y < 0``, where it is the difference of two nearly equal terms.
 
 `ComplexF32` and `ComplexF16` arguments are computed in `ComplexF64` and rounded.
 

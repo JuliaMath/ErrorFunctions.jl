@@ -280,6 +280,8 @@ function _dawson(z::Complex{Float64})
     iszero(y0) && return Complex(dawson(x0), abs(x0) < 0.924138873004591767 ? y0 : -y0)
     # dawson(iy) = i·(√π/2)·exp(y²)·erf(y)
     iszero(x0) && return Complex(x0, spi2 * _expsq(y0) * erf(y0))
+    # The terms of Im dawson(z) cancel in the other formulas here, near the zero above
+    abs(y0) <= 0.1 && 0.5 < abs(x0) < 2 && return _dawson_near_real(x0, y0)
     abs2(z) < 1.7 && return _dawson_taylor(z)
     (isnan(x0) || isnan(y0)) && return Complex(NaN, NaN)
     # dawson(z) = (i√π/2)·(exp(-z²) - w(z)), and dawson is odd with real coefficients
@@ -287,6 +289,23 @@ function _dawson(z::Complex{Float64})
     R, _, Qm1, _ = _w_parts(x, y)
     v = R + _expmsq_mul(x, y, Qm1)
     return Complex(copysign(spi2, x0) * imag(v), -copysign(spi2, y0) * real(v))
+end
+
+# dawson(x + iy) = Σ cₙ·(iy)ⁿ for |y| ≤ 0.1, truncated after n = 13, where c₀ = dawson(x),
+# c₁ = 1 - 2x·c₀ and n·cₙ = -2(x·cₙ₋₁ + cₙ₋₂)
+function _dawson_near_real(x::Float64, y::Float64)
+    a = dawson(x)
+    b = fma(-2x, a, 1.0)
+    re, im = a, b
+    p = 1.0
+    for k in 1:6
+        a = -(1 / k) * (x * b + a)          # c₂ₖ
+        b = -(2 / (2k + 1)) * (x * a + b)   # c₂ₖ₊₁
+        p *= -y * y
+        re += p * a
+        im += p * b
+    end
+    return Complex(re, y * im)
 end
 
 # dawson(z) = Σ 2ⁿ(-z²)ⁿ·z/(2n+1)!!, truncated for |z|² < 1.7

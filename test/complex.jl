@@ -161,4 +161,17 @@ end
             @test m <= 10
         end
     end
+    # Im dawson(x + iy) ≈ y·(1 - 2x·dawson(x)) has a zero at |x| ≈ 0.924. Around it, the
+    # error is bounded relative to y instead.
+    zs = [near_real; [complex(copysign(0.3 + 2.7rand(rng), randn(rng)),
+                              copysign(exp10(-25 + 24rand(rng)), randn(rng))) for _ in 1:n]]
+    errs = map(zs) do z
+        ref = ref_complex(dawson, z)
+        fz = dawson(z)
+        e = 0.8 < abs(real(z)) < 1.1 ?
+            Float64(abs(imag(fz) - imag(ref)) / abs(imag(z))) / eps() :
+            ulps(imag(fz), imag(ref))
+        max(ulps(real(fz), real(ref)), e)
+    end
+    @test maximum(errs) <= 10
 end
