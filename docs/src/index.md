@@ -40,7 +40,7 @@ julia> erf(0.5f0)
 0.5204999f0
 
 julia> erf(0.5 + 1im)
-1.204847558314218 + 1.024400881608446im
+1.2048475583142182 + 1.024400881608446im
 ```
 
 `erfc`, `erfcx`, `dawson` and the two-argument forms are accurate where the direct formula
