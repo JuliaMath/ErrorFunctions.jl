@@ -105,7 +105,7 @@ _dawson_deriv(x::Float16, D::Float16) = Float16(_dawson_deriv(Float32(x), Float3
     cl += pl
     m, ml = two_prod(a, ch)
     y, yl = fast_two_sum(a, m)
-    return y + (yl + (ml + a * cl))
+    return y + (yl + muladd(a, cl, ml))
 end
 
 function _erfi(x::T) where {T<:Union{Float32,Float64}}
@@ -141,7 +141,7 @@ end
     gl += Kl + cl
     b = a * pow2(T, precision(T) + 2)
     m, ml = two_prod(b, gh)
-    y = m + (ml + b * gl)
+    y = m + muladd(b, gl, ml)
     return y * pow2(T, -precision(T) - 2)
 end
 

@@ -90,9 +90,9 @@ function _erfc(x::Float64)
         y = @inline(evalpoly(z, erf_small_num(Float64))) /
             @inline(evalpoly(z, erf_small_den(Float64)))
         if hx < Int32(0x3fd00000)                # x < 1/4, including all negative x
-            return 1.0 - (x + x * y)
+            return 1.0 - muladd(x, y, x)
         else
-            return 0.5 - (x * y + (x - 0.5))
+            return 0.5 - muladd(x, y, x - 0.5)
         end
     end
     if ix < Int32(0x3ff40000)                    # 0.84375 <= |x| < 1.25
@@ -144,7 +144,7 @@ function _erfc(x::Float32)
         r = @inline(evalpoly(z, (1.28379166f-1, -3.36030394f-1, -1.86260219f-3)))
         s = @inline(evalpoly(z, (1f0, 3.12324286f-1, 2.16070302f-2, -1.98859419f-3)))
         y = r / s
-        return x < 0.25f0 ? 1f0 - (x + x * y) : 0.5f0 - (x * y + (x - 0.5f0))
+        return x < 0.25f0 ? 1f0 - muladd(x, y, x) : 0.5f0 - muladd(x, y, x - 0.5f0)
     elseif a < 10.06f0                           # erfc(10.06) < nextfloat(0f0)/2
         y = _erfc_mid(a)
         return x > 0 ? y : 2f0 - y
@@ -179,7 +179,7 @@ function _erfc_mid(a::T) where {T}
     dh, dl = two_sum(a, K)
     idh = 1 / dh
     q = nh * idh
-    q = fma(fma(-q, dh, nh) + (nl - q * dl), idh, q)
+    q = fma(fma(-q, dh, nh) + muladd(-q, dl, nl), idh, q)
     # p = ph + pt
     p0h, p0l = erfc_p0(T)
     ph, pt = fast_two_sum(p0h, fma(q, @inline(evalpoly(q, erfc_p_poly(T))), p0l))
@@ -192,7 +192,7 @@ function _erfc_mid(a::T) where {T}
     # 1/(1 + 2a) = ih + il
     Dh, Dl = fast_two_sum(2a, one(T))           # 2a ≥ 1
     ih = 1 / Dh
-    il = ih * (fma(-ih, Dh, one(T)) - ih * Dl)
+    il = ih * muladd(-ih, Dl, fma(-ih, Dh, one(T)))
     # y = (1 + wh + wl)·(ih + il)
     m, ml = two_prod(ih, wh)
     s, t = fast_two_sum(ih, m)                  # |wh| < 1
