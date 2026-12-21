@@ -171,8 +171,8 @@ erfc_p_poly(::Type{Float32}) =
 
 function _erfc_mid(a::T) where {T}
     # exp(-a²) = 2^k·(1 + eh + el)
-    h = a * a
-    k, eh, el = _exp_parts(-h, -fma(a, a, -h))
+    h, l = two_prod(a, a)
+    k, eh, el = _exp_parts(-h, -l)
     # q = (a - K)/(a + K), corrected for the rounding of numerator, denominator and quotient
     K = T(2.5)
     nh, nl = two_sum(a, -K)
@@ -197,9 +197,7 @@ function _erfc_mid(a::T) where {T}
     m = ih * wh
     s, t = fast_two_sum(ih, m)                  # |wh| < 1
     y = s + (t + (fma(ih, wh, -m) + fma(ih, wl, il * (1 + wh))))
-    # 2^k·y, in two steps because 2^k can be below floatmin(T)
-    n = unsafe_trunc(Int, k)
-    return y * pow2(T, n >> 1) * pow2(T, n - (n >> 1))
+    return _mul_pow2(y, k)
 end
 
 _erfc(x::Float16) = Float16(_erfc(Float32(x)))

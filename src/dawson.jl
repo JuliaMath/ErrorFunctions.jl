@@ -97,8 +97,7 @@ _dawson_deriv(x::Float16, D::Float16) = Float16(_dawson_deriv(Float32(x), Float3
 # carried as unevaluated sums of two floats, so that the rounding errors that remain are
 # those of terms small next to the result.
 @inline function _dawson_small(a::T) where {T}
-    s = a * a
-    sl = fma(a, a, -s)
+    s, sl = two_prod(a, a)
     kh, kl = dawson_2_3(T)
     r = fma(s * s, @inline(evalpoly(s, dawson_small(T))), -fma(s, kl, sl * kh))
     p = -s * kh
@@ -119,14 +118,11 @@ function _erfi(x::T) where {T<:Union{Float32,Float64}}
     ph = q * Kh
     pl = fma(q, Kh, -ph) + fma(q, Kl, r * Kh)
     # exp(a²)·(ph + pl) = 2^k·(1 + eh + el)·(ph + pl)
-    h = a * a
-    k, eh, el = _exp_parts(h, fma(a, a, -h))
+    k, eh, el = _exp_parts(two_prod(a, a)...)
     m = eh * ph
     y, yl = fast_two_sum(ph, m)                  # |eh| < 1/2
     y += yl + (fma(eh, ph, -m) + fma(el, ph, pl * (1 + eh)))
-    # 2^k·y, in two steps because 2^k can exceed floatmax(T)
-    n = unsafe_trunc(Int, k)
-    return copysign(y * pow2(T, n >> 1) * pow2(T, n - (n >> 1)), x)
+    return copysign(_mul_pow2(y, k), x)
 end
 
 # erfi(a) = a·(K + c) for 0 ≤ a < 0.75, with K = 2/√π, c = (K/3)·s + s²·P(s), s = a², and
@@ -134,8 +130,7 @@ end
 # T, so that the low-order parts stay normal for a near floatmin(T); scaling back is exact
 # unless the result is subnormal.
 @inline function _erfi_small(a::T) where {T}
-    s = a * a
-    sl = fma(a, a, -s)
+    s, sl = two_prod(a, a)
     Kh, Kl = erfi_2_sqrtpi(T)
     kh, kl = erfi_2_3sqrtpi(T)
     r = fma(s * s, @inline(evalpoly(s, erfi_small(T))), fma(s, kl, sl * kh))

@@ -81,8 +81,7 @@ function _erfcx(x::T) where {T<:Union{Float32,Float64}}
     e = (p - r) + fma(r + r, -a, one(T))
     r = ifelse(isinf(a), zero(T), fma(e, rd, r))
     if x < 0
-        x2 = x * x
-        δ = fma(x, x, -x2)                  # x² = x2 + δ exactly
+        x2, δ = two_prod(x, x)              # x² = x2 + δ exactly
         em = expm1(x2)
         u = em + fma(em, δ, δ)              # expm1(x2 + δ) to first order in δ
         r = isinf(em) ? em : 1 + ((1 - r) + 2 * u)

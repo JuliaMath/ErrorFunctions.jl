@@ -22,6 +22,12 @@ end
 pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
 pow2(::Type{Float64}, n::Integer) = reinterpret(Float64, (n % Int64 + Int64(1023)) << 52)
 
+# 2^k·y for integral k, in two steps because 2^k alone can overflow or underflow
+@inline function _mul_pow2(y::T, k::T) where {T}
+    n = unsafe_trunc(Int, k)
+    return y * pow2(T, n >> 1) * pow2(T, n - (n >> 1))
+end
+
 # exp(h + l) = 2^k·(1 + eh + el), for |h| ≤ erfi_xmax(T)² and |l| ≤ ulp(h)/2, with
 # eh + el = exp(r) - 1 carried as an unevaluated sum of two floats. Here
 # k = round(h/log(2)), r = h - k·log(2)_hi is exact (|r| ≤ 0.36, and r is a multiple of
