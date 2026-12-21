@@ -60,3 +60,9 @@ OpenCL.jl on the [pocl](https://portablecl.org/) CPU device, the real-argument r
 `erf`, `erfc`, `erfcx`, `erfi`, `dawson`, `erfinv` and `erfcinv` differ from those on the
 host by at most 3 ulp on a grid of inputs, and their maximum errors on that grid are at
 most 0.25 ulp larger than on the host.
+
+For `ComplexF32` arguments, the maximum normwise errors of the six complex functions in
+2·10⁴ random samples, ill-conditioned ones included, were 3.3 to 7.1 eps on pocl, about the
+same as on the host, and 4.5 to 10.5 eps on an Intel Arc B390 with oneAPI.jl. For
+`ComplexF64` arguments, the results differed from those on the host by at most 7.4 eps on
+pocl and 16.5 eps on the Arc B390.
