@@ -21,7 +21,7 @@ Based on the [`erfc(x)`](@ref erfc) and [`erfcx(x)`](@ref erfcx) functions.
 """
 function logerfc(x::Real)
     if x > zero(x)
-        return log(erfcx(x)) - x^2
+        return muladd(-x, x, log(erfcx(x)))
     else
         return log(erfc(x))
     end
@@ -50,7 +50,7 @@ Based on the [`erfc(x)`](@ref erfc) and [`erfcx(x)`](@ref erfcx) functions.
 """
 function logerfcx(x::Real)
     if x < zero(x)
-        return log(erfc(x)) + x^2
+        return muladd(x, x, log(erfc(x)))
     else
         return log(erfcx(x))
     end

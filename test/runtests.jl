@@ -1,4 +1,5 @@
 using ErrorFunctions
+using ChainRulesCore: ChainRulesCore
 using ChainRulesTestUtils: test_frule, test_rrule, test_scalar
 using Random: Xoshiro
 using Test

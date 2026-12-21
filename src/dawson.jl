@@ -78,6 +78,20 @@ function _dawson(x::T) where {T<:Union{Float32,Float64}}
     return copysign(y, x)
 end
 
+# dawson'(x) = 1 - 2x·dawson(x), given D = dawson(x). For |x| ≥ 6 the two terms cancel
+# more and more, so the tail form 2a·dawson(a) = 1 + t·P(t) of `_dawson_parts` gives
+# dawson'(x) = -t·P(t) directly.
+_dawson_deriv(x::Number, D) = 1 - 2 * x * D
+
+function _dawson_deriv(x::T, D::T) where {T<:Union{Float32,Float64}}
+    a = abs(x)
+    a < 6 && return 1 - 2 * x * D
+    t = inv(a)^2
+    return -t * @inline(evalpoly(t, dawson_tail(T)))
+end
+
+_dawson_deriv(x::Float16, D::Float16) = Float16(_dawson_deriv(Float32(x), Float32(D)))
+
 # dawson(a) = a·(1 + c) for 0 ≤ a < 0.75, with c = -(2/3)·s + s²·P(s), s = a², and P a
 # polynomial. s, the product s·(2/3) and the products and sums that form the result are
 # carried as unevaluated sums of two floats, so that the rounding errors that remain are

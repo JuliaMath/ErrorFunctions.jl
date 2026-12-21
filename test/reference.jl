@@ -74,6 +74,8 @@
         end
 
         @test logerfc(1000) ≈ -1.0000074801207219e6 rtol=2*eps(Float32)
+        @test logerfc(4_000_000_000) ≈ logerfc(4.0e9) rtol=2*eps()
+        @test logerfcx(-4_000_000_000) ≈ logerfcx(-4.0e9) rtol=2*eps()
         @test erfinv(Integer(0)) == 0 == erfinv(0//1)
         @test erfcinv(Integer(1)) == 0 == erfcinv(1//1)
     end

@@ -1,6 +1,6 @@
 module ErrorFunctions
 
-using IrrationalConstants: invsqrt2, loghalf, sqrtπ
+using IrrationalConstants: invsqrt2, invsqrtπ, loghalf, sqrtπ
 using Base.MPFR: ROUNDING_MODE
 
 export erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc, logerfcx, logerf
