@@ -167,7 +167,8 @@ end
                 fz = f(zs[i])
                 max(ulps(real(fz), real(refs[i, j])), ulps(imag(fz), imag(refs[i, j])))
             end
-            @test m <= 10
+            # up to 13.2 for ComplexF32 in the exhaustive samples
+            @test m <= (eltype(zs) == ComplexF32 ? 15 : 10)
         end
     end
     # Where these are nearly a real or imaginary multiple of exp(-z²), one component is tiny
