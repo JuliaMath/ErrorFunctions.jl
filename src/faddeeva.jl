@@ -71,10 +71,11 @@ end
 end
 
 # Base computes sincos(::Float32) and sincospi(::Float32) in Float64, which costs about a
-# third of the time of the Float32 methods below. These stay in Float32.
-_sincos(x::Float64) = sincos(x)
+# third of the time of the Float32 methods below. These stay in Float32. `_sincos` returns
+# NaN for infinite x instead of throwing an error.
+@inline _sincos(x::Float64) = isfinite(x) ? sincos(x) : (NaN, NaN)
 @inline function _sincos(x::Float32)
-    abs(x) > 1000 && return sincos(x)
+    abs(x) <= 1000 || return isfinite(x) ? sincos(x) : (NaN32, NaN32)
     k = round(x * 0.63661975f0)                         # x = k·π/2 + r
     r = fma(-k, -4.371139f-8, fma(-k, 1.5707964f0, x))
     return _sincos_quadrant(r, k)
@@ -115,7 +116,7 @@ end
     end
     # exp(r) underflows to zero for r < -746; the phase may then be infinite or NaN
     r < -746 && isfinite(v) && return zero(v)
-    s, c = isfinite(p) ? _sincos(p) : (T(NaN), T(NaN))
+    s, c = _sincos(p)
     uv = Complex(fma(-pl, s, c), fma(pl, c, s)) * v
     if r < (T === Float32 ? 88 : 709)
         e = exp(r)
