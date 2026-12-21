@@ -92,3 +92,32 @@ function _erfcx(x::T) where {T<:Union{Float32,Float64}}
 end
 
 _erfcx(x::Float16) = Float16(_erfcx(Float32(x)))
+
+# erfcx'(x) = 2x·erfcx(x) - 2/√π, given E = erfcx(x). For x ≥ 0 the two terms cancel as x
+# grows, so the derivative of erfcx(a) = (1+p)/(1+2a) is used instead:
+# erfcx'(a) = (p' - 2E)/(1+2a), where p' and -2E have the same sign for large a.
+_erfcx_deriv(x::Number, E) = 2 * (x * E - oftype(E, invsqrtπ))
+
+function _erfcx_deriv(x::T, E::T) where {T<:Union{Float32,Float64}}
+    x < 0 && return 2 * (x * E - T(invsqrtπ))
+    b = x + T(4)
+    dp = if x <= 4
+        s = 2 * (x / b)                                     # ds/dx = 8/b²
+        P, dP = _evalpoly_deriv(s - one(T), erfcx_poly_lo(T))
+        fma(s, dP, P) * (8 / (b * b))
+    else
+        t = 8 / b                                           # dt/dx = -t²/8
+        P, dP = _evalpoly_deriv(t, erfcx_poly_hi(T))
+        fma(2 - t, dP, -P) * (-(t * t) / 8)
+    end
+    return (dp - 2E) / (1 + 2x)
+end
+
+_erfcx_deriv(x::Float16, E::Float16) = Float16(_erfcx_deriv(Float32(x), Float32(E)))
+
+# evalpoly(x, c) and its derivative with respect to x, by Horner's rule. foldl over a tuple
+# unrolls, so c stays a set of immediates as with `@inline(evalpoly(x, c))`.
+@inline _evalpoly_deriv(x, c::Tuple) =
+    foldl(reverse(Base.front(c)); init = (c[end], zero(c[end]))) do (p, dp), ci
+        (fma(p, x, ci), fma(dp, x, p))
+    end

@@ -6,10 +6,10 @@ end
     @test ExplicitImports.check_no_implicit_imports(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_explicit_imports_via_owners(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_explicit_imports_are_public(
-        ErrorFunctions; ignore = (:ROUNDING_MODE,)) === nothing
+        ErrorFunctions; ignore = (:ROUNDING_MODE, :_erfcx_deriv, :_dawson_deriv)) === nothing
     @test ExplicitImports.check_no_stale_explicit_imports(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_qualified_accesses_via_owners(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_qualified_accesses_are_public(
-        ErrorFunctions; ignore = (:MPFR, :libmpfr)) === nothing
+        ErrorFunctions; ignore = (:MPFR, :libmpfr, :front)) === nothing
     @test ExplicitImports.check_no_self_qualified_accesses(ErrorFunctions) === nothing
 end
