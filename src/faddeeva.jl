@@ -51,7 +51,7 @@ See also: [`erfcx(x)`](@ref erfcx), [`erf(x)`](@ref erf).
 
 ## Implementation
 - `ComplexF16`: computed in `ComplexF32`.
-- `ComplexF32`/`ComplexF64`: power series for ``|z| < 1/2``, otherwise the modified
+- `ComplexF32`/`ComplexF64`: power series near the origin, otherwise the modified
   trapezoidal rules of
   [Al Azah & Chandler-Wilde (2021)](https://arxiv.org/abs/2010.05659) with step 1/2.
   Parts of the code derive from the
@@ -229,7 +229,8 @@ function _faddeeva(z::Complex{T}) where {T<:Union{Float32,Float64}}
     iszero(x0) && return Complex(erfcx(y), x0)
     iszero(y) && return Complex(_expmsq(x0), T(2 * ISPI) * dawson(x0))
     (isnan(x0) || isnan(y)) && return Complex(T(NaN), T(NaN))
-    if abs2(z) < T(0.25)
+    # For larger Im z, the terms here cancel; for smaller Im z, those of the other formula do.
+    if y < T(0.3) && abs2(z) < T(1.7)
         d = T(2 * ISPI) * _dawson_taylor(z)
         return _expmsq_mul(x0, y, Complex(one(T))) + Complex(-imag(d), real(d))
     end
@@ -265,13 +266,14 @@ function _erf(z::Complex{T}) where {T<:Union{Float32,Float64}}
     (isnan(x) || isnan(y)) && return Complex(T(NaN), T(NaN))
     # Near the imaginary axis, the terms of the other formula cancel up to larger |z|; near
     # the real axis, those of the series do.
-    2x * x + y * y < T(1.5) && return _erf_taylor(z)
+    _use_erf_taylor(x, y) && return _erf_taylor(z)
     s = copysign(one(T), x)                             # erf(-z) = -erf(z)
     eR, _, Qm1 = _erfc_parts(s * x, s * y)
     return -s * (eR + Qm1)
 end
 
-# erf(z) = (2/√π)·Σ (-z²)ⁿ·z/(n!(2n+1)), truncated for |z|² < 3/2
+# erf(z) = (2/√π)·Σ (-z²)ⁿ·z/(n!(2n+1)), truncated for |z| < 1.6
+@inline _use_erf_taylor(x::T, y::T) where {T} = T(3.4) * x * x + y * y < T(2.56)
 _erf_taylor(z::Complex{T}) where {T} = z * @inline(evalpoly(-z * z, erf_taylor(T)))
 erf_taylor(::Type{Float64}) =
     (1.1283791670955126, 0.37612638903183754, 0.11283791670955126, 0.026866170645131252,
@@ -280,11 +282,13 @@ erf_taylor(::Type{Float64}) =
      1.4807192815879218e-8, 1.2290555301717928e-9, 9.422759064650411e-11,
      6.7113668551641105e-12, 4.4632242632864775e-13, 2.7835162072109215e-14,
      1.6342614095367152e-15, 9.063970842808673e-17, 4.763348040515068e-18,
-     2.3784598852774293e-19, 1.131218725924631e-20)
+     2.3784598852774293e-19, 1.131218725924631e-20, 5.136209054585811e-22,
+     2.2308786802746453e-23, 9.28672901131906e-25, 3.71153285316323e-26,
+     1.4263930180784176e-27)
 erf_taylor(::Type{Float32}) =
     (1.1283792f0, 0.37612638f0, 0.11283792f0, 0.026866172f0, 0.005223978f0, 0.0008548327f0,
      0.000120553326f0, 1.492565f-5, 1.6462114f-6, 1.6365844f-7, 1.4807193f-8, 1.2290555f-9,
-     9.422759f-11)
+     9.422759f-11, 6.7113667f-12, 4.4632242f-13, 2.7835163f-14)
 
 function _erfi(z::Complex{<:Union{Float32,Float64}})
     e = _erf(Complex(-imag(z), real(z)))
@@ -298,7 +302,7 @@ function _erfc(z::Complex{T}) where {T<:Union{Float32,Float64}}
     (y - x) * (x + y) < -750 && return Complex(x >= 0 ? zero(T) : T(2))
     (isnan(x) || isnan(y)) && return Complex(T(NaN), T(NaN))
     # as in `_erf`, except where 1 - erf(z) cancels
-    x < T(0.5) && 2x * x + y * y < T(1.5) && return 1 - _erf_taylor(z)
+    x < T(0.5) && _use_erf_taylor(x, y) && return 1 - _erf_taylor(z)
     if x > 0
         eR, Q, _ = _erfc_parts(x, y)
         return eR + Q

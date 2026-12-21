@@ -170,6 +170,17 @@ end
             @test m <= 15
         end
     end
+    # Componentwise error where the power series and the trapezoidal sums meet. Both cancel
+    # there, equally so for Float32 and Float64, and Float32 allows many samples.
+    for (f, a, b) in ((faddeeva, 0.4, 1.4), (erfcx, 0.2, 0.7), (erfi, 1.1, 1.55))
+        m = maximum(1:10^5) do _
+            z = ComplexF32(copysign(a + (b - a) * rand(rng), randn(rng)),
+                           exp10(-12 + 10rand(rng)))
+            fz, ref = f(z), f(ComplexF64(z))
+            max(ulps(real(fz), real(ref)), ulps(imag(fz), imag(ref)))
+        end
+        @test m <= 10
+    end
     # Where these are nearly a real or imaginary multiple of exp(-z²), one component is tiny
     # for 2xy close to a multiple of π/2. It is accurate only if the phase 2xy is.
     for (f, s) in ((faddeeva, -1), (dawson, 1))

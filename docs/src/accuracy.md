@@ -34,24 +34,24 @@ precision.
 
 ## Complex arguments
 
-For `ComplexF64` arguments, accuracy was measured in 2·10⁴ random samples, and around the
-points where a search over `ComplexF32` arguments found the largest errors, by the
+For `ComplexF64` arguments, accuracy was measured in random samples, and in the regions
+where a search over `ComplexF32` arguments found the largest errors, by the
 normwise relative error ``|f(z) - \hat f(z)| / |f(z)|``. Where the condition number
-``\kappa = |z f'(z) / f(z)|`` is at most 4, the error was at most 4.5 eps for all six
+``\kappa = |z f'(z) / f(z)|`` is at most 4, the error was at most 4 eps for all six
 functions. Near the zeros of the functions and where terms cancel, rounding errors are
 amplified by ``\kappa``; there, the error stayed below 5 eps plus ``\kappa/8``.
 
 Near the real axis (``10^{-25} \le |y| \le 0.1`` and ``10^{-3} \le |x| \le 32`` for
-``z = x + iy``), each component of the result has an error of at most about 12 ulp (for
-`erfcx` near ``x = 0.48``), except where that component is itself ill-conditioned: the
-imaginary part of `dawson` for
-``0.8 < |x| < 1.1``, around the zero of its derivative at ``|x| = 0.924``, and the real
-part of `faddeeva` for ``y < 0``, where it is the difference of two nearly equal terms.
+``z = x + iy``), each component of the result has an error of at most about 10 ulp (for
+`erfi` near ``|x| = 1.6``), except where that component is itself ill-conditioned: the
+imaginary part of `dawson` for ``0.8 < |x| < 1.1``, around the zero of its derivative at
+``|x| = 0.924``, and the real part of `faddeeva` for ``y < 0``, where it is the difference
+of two nearly equal terms.
 
 For `ComplexF32` arguments, the errors are similar in units of the `Float32` precision. In
-9·10⁶ random samples per function, compared with the `ComplexF64` results, the normwise
-relative error was at most 5 eps where ``\kappa \le 4``. `ComplexF16` arguments are
-computed in `ComplexF32` and rounded.
+3·10⁷ random samples per function with ``|x|, |y| < 7``, compared with the `ComplexF64`
+results, the normwise relative error was at most 4 eps where ``\kappa \le 4``. `ComplexF16`
+arguments are computed in `ComplexF32` and rounded.
 
 ## GPUs
 
