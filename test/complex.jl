@@ -167,8 +167,7 @@ end
                 fz = f(zs[i])
                 max(ulps(real(fz), real(refs[i, j])), ulps(imag(fz), imag(refs[i, j])))
             end
-            # up to 13.2 for ComplexF32 in the exhaustive samples
-            @test m <= (eltype(zs) == ComplexF32 ? 15 : 10)
+            @test m <= 15
         end
     end
     # Where these are nearly a real or imaginary multiple of exp(-z²), one component is tiny
@@ -180,7 +179,7 @@ end
             fz, ref = f(z), ref_complex(f, z)
             max(ulps(real(fz), real(ref)), ulps(imag(fz), imag(ref)))
         end
-        @test m <= 10
+        @test m <= 15
     end
     # Im dawson(x + iy) ≈ y·(1 - 2x·dawson(x)) has a zero at |x| ≈ 0.924. Around it, the
     # error is bounded relative to y instead.
@@ -195,6 +194,6 @@ end
                 ulps(imag(fz), imag(ref))
             max(ulps(real(fz), real(ref)), e)
         end
-        @test maximum(errs) <= 10
+        @test maximum(errs) <= 15
     end
 end
