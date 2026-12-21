@@ -22,21 +22,12 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #
-# w(z) combines two methods:
-# - for large |z|, the continued fraction of Gautschi, SIAM J. Numer. Anal. 7 (1970),
-#   187–198, and Poppe & Wijers, ACM Trans. Math. Softw. 16 (1990), 38–46;
-# - otherwise, the sums of Zaghloul & Ali, "Algorithm 916: Computing the Faddeyeva and
-#   Voigt functions", ACM Trans. Math. Softw. 38 (2011), 15.
-# On the axes, w(iy) = erfcx(y) and w(x) = exp(-x²) + (2i/√π)·dawson(x) use the real
-# functions of this package. The other functions follow from w. Where those formulas
-# cancel, they use power series near the origin, and Algorithm 916 forms
-# w(z) - exp(-z²) directly.
-#
-# Compared with the Faddeeva Package, this translation forms z², the arguments of the
-# exponentials in Algorithm 916, and the products xy as unevaluated sums of two floats;
-# writes the sums of Algorithm 916 in terms of cosh and sinh; uses a smaller Algorithm 916
-# parameter a; evaluates the error term Q below in closed form; takes more terms of the
-# continued fraction; and replaces the short power series by longer ones on |z| < 1/2.
+# w(z) is computed by the modified trapezoidal rules of Al Azah & Chandler-Wilde,
+# "Computation of the complex error function using modified trapezoidal rules", SIAM J.
+# Numer. Anal. 59 (2021), 2346–2367 (arXiv:2010.05659). This is an independent
+# implementation from the formulas; see `_w_parts`. The other functions use the same sums.
+# Near the origin, where the terms cancel, all of them use power series. On the axes, they
+# use the real functions of this package.
 
 @doc raw"""
     faddeeva(z)
@@ -60,11 +51,11 @@ See also: [`erfcx(x)`](@ref erfcx), [`erf(x)`](@ref erf).
 
 ## Implementation
 - `ComplexF16`, `ComplexF32`: computed in `ComplexF64`.
-- `ComplexF64`: derived from the
+- `ComplexF64`: power series for ``|z| < 1/2``, otherwise the modified trapezoidal rules
+  of [Al Azah & Chandler-Wilde (2021)](https://arxiv.org/abs/2010.05659) with 13 nodes.
+  Parts of the code derive from the
   [Faddeeva Package](http://ab-initio.mit.edu/Faddeeva) by Steven G. Johnson (MIT
-  license): the continued fraction of Gautschi (1970) and Poppe & Wijers (1990) for large
-  ``|z|``, and Algorithm 916 of Zaghloul & Ali (2011) otherwise, with intermediates
-  carried in extra precision where their rounding errors would be amplified.
+  license).
 """
 faddeeva(z::Number) = _faddeeva(float(complex(z)))
 
@@ -126,287 +117,139 @@ end
     return isfinite(e) ? fma(e, l, e) : e
 end
 
-# Im w(x) = (2/√π)·dawson(x) for real x.
-@inline _w_im(x::Float64) = 1.1283791670955126 * dawson(x)
-
-# sin(x)/x, given sin(x)
-@inline _sinc(x, sinx) = abs(x) < 1e-4 ? 1 - x * x / 6 : sinx / x
-
-# Algorithm 916 parameter a = π/√(-log(ϵ/2) + 7) for ϵ = eps(Float64), so that its
-# truncation error, of order exp(-π²/a²), is below 1e-3 ϵ; a is rounded to 46 significant
-# bits so that a·n is exact for n < 128. Also a2 = a², c = 2a/π, π/a, exp(-π²/a²), and
-# exp(-a²n²) for n = 1, 2, …, 55, followed by zero. gen/faddeeva.jl generates these
-# constants.
-const W_A = 0.4750358295504782
-const W_A2 = 0.22565903935671097
-const W_C = 0.3024172016748706
-const W_PIA = 6.613380419246801
-const W_EXPMPIA2 = 1.0123923538991792e-19
-const W_EXPA2N2 = (
-    0.797990138517076, 0.4054992895645516, 0.13121325820178942, 0.027037117638259302,
-    0.0035476282977010727, 0.00029642230425766313, 1.5771706855974e-5,
-    5.343693775634107e-7, 1.1529208086516185e-8, 1.583990022220794e-10,
-    1.3857996723350816e-12, 7.720466020344012e-15, 2.7389343725211998e-17,
-    6.187493924315788e-20, 8.90108592734236e-23, 8.153916325142329e-26,
-    4.756467746632372e-29, 1.7668427985891104e-32, 4.1793266289747167e-36,
-    6.295203392098966e-40, 6.038210754898527e-44, 3.6880926045255926e-48,
-    1.4344665185166393e-52, 3.552827023407768e-57, 5.603414632316999e-62,
-    5.627642555754309e-67, 3.599111482306741e-72, 1.4657474320345394e-77,
-    3.801176482644566e-83, 6.2772868409408e-89, 6.601170703595025e-95,
-    4.420434927460463e-101, 1.884968464222613e-107, 5.11844716499483e-114,
-    8.850491908075853e-121, 9.745219888474806e-128, 6.832992203962926e-135,
-    3.0508809166967975e-142, 8.674303960815997e-150, 1.570504066549709e-157,
-    1.8106668183971458e-165, 1.3293308066722458e-173, 6.214735429321877e-182,
-    1.8501514012890368e-190, 3.5074132798213687e-199, 4.234105390857517e-208,
-    3.254853414612935e-217, 1.5932952227806272e-226, 4.966564984388224e-236,
-    9.858504510596502e-246, 1.246123268280863e-255, 1.0030117491063682e-265,
-    5.140982007982013e-276, 1.677958426526096e-286, 3.487477045467111e-297, 0.0)
-
 const ISPI = 0.56418958354775628694807945156       # 1/√π
 
-# Whether w(z) uses Algorithm 916, for x = |Re z| and ya = |Im z| not NaN. Elsewhere the
-# continued fraction is faster. Near the real axis, where the continued fraction loses
-# relative accuracy, Algorithm 916 extends to |Re z| ≤ 28.
-@inline _w_uses_916(x, ya) =
-    !(ya > 7 || (x > 6.5 && (ya > 0.1 || (x > 8 && ya > 1e-10) || x > 28)))
+# exp(-t²)/π for t = 0, 1/2, …, 6 (the first halved) and for t = 1/4, 3/4, …, 25/4.
+# gen/faddeeva.jl generates these constants.
+const W_TRAP = (
+    0.15915494309189535, 0.24789998861930593, 0.11709966304863832, 0.033549615174146834,
+    0.005830048930056387, 0.00061448263638567, 3.9282560692794874e-5,
+    1.5231501724646621e-6, 3.582105865656037e-8, 5.109599595451596e-10,
+    4.4206698309835716e-12, 2.3197546274792352e-14, 7.383270480955346e-17)
+const W_MID = (
+    0.29902446510372366, 0.18136750608957886, 0.06672137678689243, 0.014887551487783037,
+    0.002014810997298772, 0.00016538575794068584, 8.234072037663923e-6,
+    2.4864743044832886e-7, 4.55413654670324e-9, 5.059188713200906e-11,
+    3.4088545407919113e-13, 1.3931209375186925e-15, 3.4532015562339372e-18)
+
+# (2ihz/π)·Σ exp(-t²)/(z² - t²) for z = x + iy, h = 1/2 and t = t0, t0 + h, …. The terms of
+# the real part are all positive.
+@inline function _w_sum(x::Float64, y::Float64, t0::Float64, weights::NTuple{13,Float64})
+    y2 = y * y
+    r2 = fma(x, x, y2)
+    q = 4 * (x * x) * y2
+    re = im = 0.0
+    @inbounds @simd for n in 1:13
+        t = t0 + 0.5 * (n - 1)              # exact, as is t²
+        d = (x - t) * (x + t) - y2          # Re(z² - t²)
+        g = weights[n] / muladd(d, d, q)
+        re += g * (r2 + t * t)
+        im += g * (r2 - t * t)
+    end
+    return Complex(y * re, x * im)
+end
+
+# For z = x + iy with x ≥ 0, y ≥ 0 and z ≠ 0, return R, Q, Q - 1 and whether Q ≠ 0, where
+#   w(z) = R + exp(-z²)·Q.
+# R is the trapezoidal or midpoint rule with step h = 1/2 for the integral
+#   w(z) = (2iz/π)∫₀^∞ exp(-t²)/(z² - t²) dt,
+# whichever has its nodes farther from x. The second term is the residue at the pole t = z,
+# with Q = 1 - i·cot(πz/h) or 1 + i·tan(πz/h) respectively. It is dropped for y ≥ π/h, as it
+# must be, and where it is negligible: there |exp(-z²)| is tiny next to Re w ≈ y/(√π·|z|²).
+@inline function _w_parts(x::Float64, y::Float64)
+    zQ, mQ = Complex(0.0), Complex(-1.0)
+    x + y > 2e8 && return _w_asymptotic(x, y), zQ, mQ, false
+    if y > 6.28 || (x > 6.5 && (y > 0.1 || (x > 8 && y > 1e-10) || x > 28))
+        return _w_sum(x, y, 0.25, W_MID), zQ, mQ, false
+    end
+    f = 2x - round(2x)                      # x/h modulo 1, exact
+    mid = abs(f) <= 0.25
+    R = _w_sum(x, y, ifelse(mid, 0.25, 0.0), ifelse(mid, W_MID, W_TRAP))
+    sn, cs = sincospi(2f)
+    # The choice of rule makes ±cs ≥ 0, so nothing below cancels.
+    sn, cs = ifelse(mid, sn, -sn), ifelse(mid, cs, -cs)
+    em = expm1(12.566370614359172 * y)      # exp(2πy/h) - 1
+    E = em + 1
+    iE = 1 / E
+    D = (E + iE) / 2 + cs
+    return R, Complex((iE + cs) / D, sn / D), Complex(-(em + em * iE) / (2D), sn / D), true
+end
+
+# w(z) ≈ i/(√π·z) for large |z| and x, y ≥ 0, scaled to avoid overflow
+@inline function _w_asymptotic(x::Float64, y::Float64)
+    if x > y
+        s = y / x
+        d = ISPI / (x + s * y)
+        return Complex(d * s, d)
+    elseif isinf(y)
+        return Complex(0.0, 0.0)
+    else
+        s = x / y
+        d = ISPI / (s * x + y)
+        return Complex(d, d * s)
+    end
+end
 
 function _faddeeva(z::Complex{Float64})
     x0, y = reim(z)
     iszero(x0) && return Complex(erfcx(y), x0)
-    iszero(y) && return Complex(_expmsq(x0), _w_im(x0))
+    iszero(y) && return Complex(_expmsq(x0), 2 * ISPI * dawson(x0))
     (isnan(x0) || isnan(y)) && return Complex(NaN, NaN)
-    x, ya = abs(x0), abs(y)
-    _w_uses_916(x, ya) || return _faddeeva_cf(x0, y)
-    return x < 10 ? _faddeeva_916(x0, y) : _faddeeva_916_large(x0, y)
-end
-
-# Continued fraction for w(z), for large |z|; w(z) = 2exp(-z²) - w(-z) for Im z < 0.
-function _faddeeva_cf(x0::Float64, y::Float64)
-    x, ya = abs(x0), abs(y)
-    xs = y < 0 ? -x0 : x0                   # Re(z) or Re(-z), whichever has Im ≥ 0
-    # The truncated fractions below have relative errors 1/(2|z|²) and 1/(2|z|⁴), at most
-    # eps/4 in their ranges, since |z| ≥ (x + |y|)/√2.
-    if x + ya > 2e4
-        if x + ya > 2e8
-            # w(z) = i/(√π z), scaled to avoid overflow
-            if x > ya
-                yax = ya / xs
-                denom = ISPI / (xs + yax * ya)
-                ret = Complex(denom * yax, denom)
-            elseif isinf(ya)
-                return (isnan(x) || y < 0) ? Complex(NaN, NaN) : Complex(0.0, 0.0)
-            else
-                xya = xs / ya
-                denom = ISPI / (xya * xs + ya)
-                ret = Complex(denom, denom * xya)
-            end
-        else
-            # w(z) = (i/√π)·z/(z² - 1/2)
-            dr = xs * xs - ya * ya - 0.5
-            di = 2 * xs * ya
-            denom = ISPI / (dr * dr + di * di)
-            ret = Complex(denom * (xs * di - ya * dr), denom * (xs * dr + ya * di))
-        end
-    else
-        # Number of terms: the fit of the Faddeeva Package plus one, which keeps the
-        # truncation error below eps/4.
-        nu = floor(4.9 + 11.398 / (0.08254 * x + 0.1421 * ya + 0.2023))
-        wr, wi = xs, ya
-        nu = (nu - 1) / 2
-        while nu > 0.4
-            # w ← z - nu/w
-            denom = nu / (wr * wr + wi * wi)
-            wr = xs - wr * denom
-            wi = ya + wi * denom
-            nu -= 0.5
-        end
-        denom = ISPI / (wr * wr + wi * wi)
-        ret = Complex(denom * wi, denom * wr)
+    if abs2(z) < 0.25
+        d = 2 * ISPI * _dawson_taylor(z)
+        return _expmsq_mul(x0, y, Complex(1.0)) + Complex(-imag(d), real(d))
     end
-    if y < 0
-        return _expmsq_mul(x0, y, Complex(2.0)) - ret
-    end
-    return ret
-end
-
-# Algorithm 916 for |Re z| < 10. With x = |Re z|, y = Im z, and the sums
-#   S1 = Σ exp(-a²n²)/(a²n² + y²)
-#   C  = Σ exp(-a²n²)·cosh(2anx)/(a²n² + y²)
-#   S  = Σ an·exp(-a²n²)·sinh(2anx)/(a²n² + y²)
-# over n ≥ 1, A = erfcx(y) - c·y·S1 and Q = c - 2y·A,
-#   Re w = exp(-x²)·[A·cos(2xy) + c·x·sin(xy)·sinc(xy) + c·y·C]
-#   Im w = exp(-x²)·[x·sinc(2xy)·Q + c·S]·sign(Re z).
-# 2anx and xy are formed as unevaluated sums (a·n is exact), so that their rounding errors
-# are not amplified by cosh, sinh, sin and cos.
-#
-# c/(2y) + c·y·S1 is the trapezoidal rule with step a for the integral
-# erfcx(y) = (2y/π)∫₀^∞ exp(-t²)/(t² + y²) dt, so Q is 4y²/π times the error of that rule,
-# a small difference of O(1) terms when y ≥ 1. By the Poisson summation formula, with
-# ω = 2π/a,
-#   Q = 2y·Σₖ [exp(y(y - kω))·erfc(y - kω/2) + exp(-k²ω²/4)·erfcx(y + kω/2)],  k ≥ 1.
-# For 1 ≤ y ≤ 7 the terms k ≥ 2 reduce to 4y·exp(y(y - kω)), and those for k ≥ 4 are
-# negligible.
-#
-# With `minus_expmsq = Val(true)` and y ≥ 0, the function returns w(z) - exp(-z²) instead,
-# which replaces A by A - exp(y²) = -exp(y²)·erf(y) - c·y·S1 in Re w and adds
-# exp(y² - x²)·sin(2xy) to Im w. Neither form cancels as y → 0.
-function _faddeeva_916(x0::Float64, y::Float64,
-                       ::Val{minus_expmsq} = Val(false)) where {minus_expmsq}
-    a, a2, c = W_A, W_A2, W_C
-    ϵ = eps(Float64) / 8
     x = abs(x0)
-    y2 = y * y
-    S1 = C = S = 0.0
-    n = 1
-    while true
-        t = W_EXPA2N2[n] / (a2 * (n * n) + y2)
-        an = a * n
-        h, l = two_prod(2an, x)
-        em = expm1(h)
-        E = em + 1
-        iE = 1 / E
-        sh = (em + em * iE) / 2
-        ch = (E + iE) / 2
-        sh, ch = fma(l, ch, sh), fma(l, sh, ch)
-        tc, ts = t * ch, (an * t) * sh
-        S1 += t
-        C += tc
-        S += ts
-        an > x && t <= ϵ * S1 && tc <= ϵ * C && ts <= ϵ * S && break
-        n += 1
-    end
-    A = erfcx(y) - c * y * S1
-    if y >= 1
-        ω = 2 * W_PIA
-        Q = 2y * (exp(y * (y - ω)) * erfc(y - W_PIA) + W_EXPMPIA2 * erfcx(y + W_PIA) +
-                  2 * (exp(y * (y - 2ω)) + exp(y * (y - 3ω))))
+    R, Q, Qm1, corrected = _w_parts(x, abs(y))
+    if y > 0
+        w = corrected ? R + _expmsq_mul(x, y, Q) : R
     else
-        Q = c - 2y * A
+        # w(z) = 2exp(-z²) - conj(w(conj(z))) for real(z) = x
+        isinf(y) && return Complex(NaN, NaN)
+        w = _expmsq_mul(x, y, 1 - conj(Qm1)) - conj(R)
     end
-    p, pl = two_prod(x0, y)
-    sp, cp = sincos(p)
-    sp, cp = fma(pl, cp, sp), fma(-pl, sp, cp)
-    s2 = 2 * sp * cp                    # sin(2xy)
-    c2 = (cp - sp) * (cp + sp)          # cos(2xy)
-    im = x0 * _sinc(2p, s2) * Q + c * copysign(S, x0)
-    if minus_expmsq
-        ey2 = _expsq(y)
-        A = -(ey2 * erf(y) + c * y * S1)
-        im += ey2 * s2
-    end
-    re = A * c2 + c * x0 * sp * _sinc(p, sp) + c * y * C
-    return _expmsq(x) * Complex(re, im)
-end
-
-# Algorithm 916 for |Re z| ≥ 10, where only sum3 and sum5 contribute. The continued
-# fraction covers this range except for |Im z| ≤ 1e-10, so the real part needs only
-# exp(-x²) besides the sums.
-#
-# With `minus_expmsq = Val(true)`, the function returns w(z) - exp(-z²) instead, whose
-# real part replaces exp(-x²) by exp(-x²)·(1 - exp(y²)·cos(2xy)) = exp(-x²)·(2x² - 1)·y²
-# and whose imaginary part gains exp(y² - x²)·sin(2xy) = exp(-x²)·2xy, to the precision
-# for |y| ≤ 1e-10.
-function _faddeeva_916_large(x0::Float64, y::Float64,
-                             ::Val{minus_expmsq} = Val(false)) where {minus_expmsq}
-    a, a2, c = W_A, W_A2, W_C
-    ϵ = eps(Float64)
-    x = abs(x0)
-    y2 = y * y
-    ex2 = _expmsq(x)
-    ret = minus_expmsq ? ex2 * Complex((2 * x * x - 1) * y2, 2 * x0 * y) : Complex(ex2)
-    # sum in both directions, starting at n0 = round(x/a)
-    n0 = floor(x / a + 0.5)
-    dx = a * n0 - x
-    sum3 = exp(-dx * dx) / (a2 * (n0 * n0) + y2)
-    sum5 = a * n0 * sum3
-    exp1 = exp(4a * dx)
-    exp1dn = 1.0
-    dn = 1
-    converged = false
-    while n0 - dn > 0
-        np, nm = n0 + dn, n0 - dn
-        tp = exp(-(a * dn + dx)^2)
-        exp1dn *= exp1
-        tm = tp * exp1dn                    # exp(-(a·dn - dx)²)
-        tp /= a2 * (np * np) + y2
-        tm /= a2 * (nm * nm) + y2
-        sum3 += tp + tm
-        sum5 += a * (np * tp + nm * tm)
-        if a * (np * tp + nm * tm) < ϵ * sum5
-            converged = true
-            break
-        end
-        dn += 1
-    end
-    while !converged
-        np = n0 + dn
-        tp = exp(-(a * dn + dx)^2) / (a2 * (np * np) + y2)
-        sum3 += tp
-        sum5 += a * np * tp
-        converged = a * np * tp < ϵ * sum5
-        dn += 1
-    end
-    return ret + Complex((c / 2) * y * sum3, (c / 2) * copysign(sum5, x0))
+    return x0 < 0 ? conj(w) : w             # w(-conj(z)) = conj(w(z))
 end
 
 _erfcx(z::Complex{Float64}) = _faddeeva(Complex(-imag(z), real(z)))
+
+# exp(-z²)·R and Q - 1 for w(iz) = R + exp(z²)·Q, for z = x + iy with x ≥ 0, so that
+# erfc(z) = exp(-z²)·R + Q and erf(z) = -(exp(-z²)·R + (Q - 1)).
+@inline function _erfc_parts(x::Float64, y::Float64)
+    R, Q, Qm1, _ = _w_parts(abs(y), x)
+    if y > 0                                # iz = -y + ix
+        R, Q, Qm1 = conj(R), conj(Q), conj(Qm1)
+    end
+    return _expmsq_mul(x, y, R), Q, Qm1
+end
 
 function _erf(z::Complex{Float64})
     x, y = reim(z)
     iszero(y) && return Complex(erf(x), y)              # preserves the sign of zero
     iszero(x) && return Complex(x, erfi(y))
-    mRe_z2 = (y - x) * (x + y)                           # Re(-z²), without overflow
-    mIm_z2 = -2 * x * y                                  # Im(-z²)
-    mRe_z2 < -750 && return Complex(copysign(1.0, x))
-    abs2(z) < 0.25 && return _erf_taylor(z)
+    (y - x) * (x + y) < -750 && return Complex(copysign(1.0, x))
     (isnan(x) || isnan(y)) && return Complex(NaN, NaN)
-    # For small |x|, 1 - exp(-z²)·w(iz) cancels in its real part. There
-    # erf(z) = -exp(-z²)·(w(iz) - exp(z²)), whose second factor Algorithm 916 forms without
-    # cancellation; erf(-z) = -erf(z).
-    if abs(x) < 0.5 && _w_uses_916(abs(y), abs(x))
-        ys = x >= 0 ? y : -y                         # Im z or Im(-z), whichever has Re ≥ 0
-        v = _expmsq_mul(x, y, _faddeeva_minus_expmsq(Complex(-ys, abs(x))))
-        return x >= 0 ? -v : v
-    end
-    abs(x) < 5e-3 && abs(mIm_z2) < 5e-3 && return _erf_taylor_erfi(x, y)
-    # Each sign of x uses the mirror symmetry of w that keeps exp(-z²)·w(…) from
-    # overflowing or underflowing.
-    if x >= 0
-        return 1 - _expmsq_mul(x, y, _faddeeva(Complex(-y, x)))
-    else
-        return _expmsq_mul(x, y, _faddeeva(Complex(y, -x))) - 1
-    end
+    # Near the imaginary axis, the terms of the other formula cancel up to larger |z|; near
+    # the real axis, those of the series do.
+    2x * x + y * y < 1.5 && return _erf_taylor(z)
+    s = copysign(1.0, x)                                # erf(-z) = -erf(z)
+    eR, _, Qm1 = _erfc_parts(s * x, s * y)
+    return -s * (eR + Qm1)
 end
 
-# erf(z) = (2/√π)·Σ (-z²)ⁿ·z/(n!(2n+1)), truncated for |z| < 1/2
+# erf(z) = (2/√π)·Σ (-z²)ⁿ·z/(n!(2n+1)), truncated for |z|² < 3/2
 function _erf_taylor(z)
     return z * @inline(evalpoly(-z * z, (1.1283791670955126, 0.37612638903183754,
                                          0.11283791670955126, 0.026866170645131252,
                                          0.005223977625442188, 0.0008548327023450853,
                                          0.00012055332981789664, 1.492565035840625e-5,
                                          1.6462114365889248e-6, 1.6365844691234924e-7,
-                                         1.4807192815879218e-8, 1.2290555301717928e-9)))
-end
-
-# For small |x| and |xy|:
-#   erf(x+iy) = erf(iy) + (2/√π)·exp(y²)·[x·(1 - x²(1+2y²)/3 + x⁴(3+12y²+4y⁴)/30 + …)
-#                                         - i·x²y·(1 - x²(3+2y²)/6 + …)]
-# with erf(iy) = i·erfi(y).
-function _erf_taylor_erfi(x, y)
-    x2, y2 = x * x, y * y
-    re = x * (1.1283791670955125739 -
-              x2 * (0.37612638903183752464 + 0.75225277806367504925 * y2) +
-              x2 * x2 * (0.11283791670955125739 +
-                         y2 * (0.45135166683820502956 + 0.15045055561273500986 * y2)))
-    d = x2 * y * (1.1283791670955125739 - x2 * (0.56418958354775628695 +
-                                               0.37612638903183752464 * y2))
-    expy2 = _expsq(y)
-    isfinite(expy2) && return Complex(expy2 * re, erfi(y) - expy2 * d)
-    # exp(y²) overflows: apply it as two factors
-    h, l = two_prod(y, y)
-    e = exp(h / 2)
-    e = isfinite(e) ? fma(e, l / 2, e) : e
-    return Complex((e * re) * e, (e * (_w_im(y) - d)) * e)
+                                         1.4807192815879218e-8, 1.2290555301717928e-9,
+                                         9.422759064650411e-11, 6.7113668551641105e-12,
+                                         4.4632242632864775e-13, 2.7835162072109215e-14,
+                                         1.6342614095367152e-15, 9.063970842808673e-17,
+                                         4.763348040515068e-18, 2.3784598852774293e-19,
+                                         1.131218725924631e-20)))
 end
 
 function _erfi(z::Complex{Float64})
@@ -418,48 +261,45 @@ function _erfc(z::Complex{Float64})
     x, y = reim(z)
     iszero(x) && return Complex(1.0, -erfi(y))
     iszero(y) && return Complex(erfc(x), -y)            # preserves the sign of zero
-    mRe_z2 = (y - x) * (x + y)
-    mRe_z2 < -750 && return Complex(x >= 0 ? 0.0 : 2.0)
-    if x >= 0
-        return _expmsq_mul(x, y, _faddeeva(Complex(-y, x)))
+    (y - x) * (x + y) < -750 && return Complex(x >= 0 ? 0.0 : 2.0)
+    (isnan(x) || isnan(y)) && return Complex(NaN, NaN)
+    abs2(z) < 0.25 && return 1 - _erf_taylor(z)         # cancels for larger z
+    if x > 0
+        eR, Q, _ = _erfc_parts(x, y)
+        return eR + Q
     else
-        return 2 - _expmsq_mul(x, y, _faddeeva(Complex(y, -x)))
+        eR, _, Qm1 = _erfc_parts(-x, -y)                # erfc(z) = 2 - erfc(-z)
+        return (1 - Qm1) - eR
     end
-end
-
-# w(z) - exp(-z²) for Im z ≥ 0. Where Algorithm 916 applies, it forms the difference
-# without cancellation. Elsewhere |exp(-z²)| is negligible next to Re w(z) or comparable
-# to |w(z)|, so the difference does not lose accuracy.
-function _faddeeva_minus_expmsq(z::Complex{Float64})
-    x0, y = reim(z)
-    x = abs(x0)
-    if !iszero(x0) && !iszero(y) && !isnan(x0) && !isnan(y) && _w_uses_916(x, y)
-        return x < 10 ? _faddeeva_916(x0, y, Val(true)) :
-                        _faddeeva_916_large(x0, y, Val(true))
-    end
-    return _faddeeva(z) - _expmsq_mul(x0, y, Complex(1.0))
 end
 
 function _dawson(z::Complex{Float64})
     spi2 = 0.8862269254527580136490837416705725913990     # √π/2
-    x, y = reim(z)
+    x0, y0 = reim(z)
     # Im dawson(x + iy) ≈ y·(1 - 2x·dawson(x)), which changes sign at |x| ≈ 0.924
-    iszero(y) && return Complex(dawson(x), abs(x) < 0.924138873004591767 ? y : -y)
+    iszero(y0) && return Complex(dawson(x0), abs(x0) < 0.924138873004591767 ? y0 : -y0)
     # dawson(iy) = i·(√π/2)·exp(y²)·erf(y)
-    iszero(x) && return Complex(x, spi2 * _expsq(y) * erf(y))
-    abs2(z) < 0.25 && return _dawson_taylor(z)
-    isnan(y) && return Complex(NaN, NaN)
-    # dawson(z) = (i√π/2)·(exp(-z²) - w(z)), with w(z) = 2exp(-z²) - w(-z) for y < 0
-    res = y >= 0 ? -_faddeeva_minus_expmsq(z) : _faddeeva_minus_expmsq(-z)
-    return spi2 * Complex(-imag(res), real(res))
+    iszero(x0) && return Complex(x0, spi2 * _expsq(y0) * erf(y0))
+    abs2(z) < 1.7 && return _dawson_taylor(z)
+    (isnan(x0) || isnan(y0)) && return Complex(NaN, NaN)
+    # dawson(z) = (i√π/2)·(exp(-z²) - w(z)), and dawson is odd with real coefficients
+    x, y = abs(x0), abs(y0)
+    R, _, Qm1, _ = _w_parts(x, y)
+    v = R + _expmsq_mul(x, y, Qm1)
+    return Complex(copysign(spi2, x0) * imag(v), -copysign(spi2, y0) * real(v))
 end
 
-# dawson(z) = Σ 2ⁿ(-z²)ⁿ·z/(2n+1)!!, truncated for |z| < 1/2
+# dawson(z) = Σ 2ⁿ(-z²)ⁿ·z/(2n+1)!!, truncated for |z|² < 1.7
 function _dawson_taylor(z)
     return z * @inline(evalpoly(-z * z, (1.0, 0.6666666666666666, 0.26666666666666666,
                                          0.0761904761904762, 0.016931216931216932,
                                          0.0030784030784030783, 0.0004736004736004736,
                                          6.314672981339648e-5, 7.4290270368701745e-6,
                                          7.820028459863341e-7, 7.447646152250801e-8,
-                                         6.476214045435479e-9, 5.180971236348383e-10)))
+                                         6.476214045435479e-9, 5.180971236348383e-10,
+                                         3.8377564713691727e-11, 2.6467286009442573e-12,
+                                         1.7075668393188757e-13, 1.0348889935265912e-14,
+                                         5.913651391580522e-16, 3.196568319773255e-17,
+                                         1.6392658050119255e-18, 7.996418561033783e-20,
+                                         3.719264446992458e-21, 1.6530064208855367e-22)))
 end

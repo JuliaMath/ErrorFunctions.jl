@@ -22,9 +22,10 @@ Pure-Julia implementations of the error function and related functions:
 
 Methods are provided for `Float16`, `Float32`, `Float64` and `BigFloat`. `erf`, `erfc`,
 `erfcx`, `erfi`, `dawson` and `faddeeva` also accept `Complex{Float16}`,
-`Complex{Float32}` and `Complex{Float64}`; the complex methods derive from the Faddeeva
-Package of S. G. Johnson. Except for `BigFloat`, the methods make no calls into C
-libraries, so they can be compiled for GPUs.
+`Complex{Float32}` and `Complex{Float64}`; the complex methods use the modified
+trapezoidal rules of [Al Azah & Chandler-Wilde](https://arxiv.org/abs/2010.05659), with
+parts derived from the Faddeeva Package of S. G. Johnson. Except for `BigFloat`, the
+methods make no calls into C libraries, so they can be compiled for GPUs.
 
 Loading ChainRulesCore activates a package extension with derivative rules, for use with
 ChainRules-based automatic differentiation such as Zygote. ForwardDiff's `Dual` numbers are

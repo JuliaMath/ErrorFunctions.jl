@@ -34,17 +34,18 @@ precision.
 
 ## Complex arguments
 
-For `ComplexF64` arguments, accuracy was measured in 1.2·10⁵ random samples by the
+For `ComplexF64` arguments, accuracy was measured in 2·10⁴ random samples by the
 normwise relative error ``|f(z) - \hat f(z)| / |f(z)|``. Where the condition number
-``\kappa = |z f'(z) / f(z)|`` is at most 4, the error was at most 4.7 eps for all six
+``\kappa = |z f'(z) / f(z)|`` is at most 4, the error was at most 3.7 eps for all six
 functions. Near the zeros of the functions and where terms cancel, rounding errors are
-amplified by ``\kappa``; there, the error stayed below 6.1 eps plus ``\kappa/8``.
+amplified by ``\kappa``; there, the error stayed below 3.6 eps plus ``\kappa/8``.
 
 Near the real axis (``10^{-25} \le |y| \le 0.1`` and ``10^{-3} \le |x| \le 32`` for
-``z = x + iy``, 2·10⁴ samples), each component of the result has an error of at most 9 ulp,
-except where that component is itself ill-conditioned: the imaginary part of `dawson` for
-``0.5 < |x| < 1.25``, around the zero of its derivative at ``|x| = 0.924``, and the real
-part of `faddeeva` for ``y < 0``, where it is the difference of two nearly equal terms.
+``z = x + iy``, 6·10³ samples), each component of the result has an error of at most 7 ulp,
+with two exceptions. The imaginary part of `dawson` loses accuracy for
+``0.5 < |x| < 2``, around the zero of its derivative at ``|x| = 0.924``: its error is
+unbounded in ulps at the zero, and reaches 25 ulp for ``|x| > 1.25``. The real part of
+`faddeeva` for ``y < 0`` is the difference of two nearly equal terms.
 
 `ComplexF32` and `ComplexF16` arguments are computed in `ComplexF64` and rounded.
 
