@@ -170,6 +170,17 @@ end
             @test m <= 10
         end
     end
+    # Where these are nearly a real or imaginary multiple of exp(-z²), one component is tiny
+    # for 2xy close to a multiple of π/2. It is accurate only if the phase 2xy is.
+    for (f, s) in ((faddeeva, -1), (dawson, 1))
+        zs = [complex(x, s * k * π / 4x) for x in range(0.6, 3, length = 40) for k in 1:12]
+        filter!(z -> 8 < imag(z)^2 - real(z)^2 < 24, zs)
+        m = maximum(zs) do z
+            fz, ref = f(z), ref_complex(f, z)
+            max(ulps(real(fz), real(ref)), ulps(imag(fz), imag(ref)))
+        end
+        @test m <= 10
+    end
     # Im dawson(x + iy) ≈ y·(1 - 2x·dawson(x)) has a zero at |x| ≈ 0.924. Around it, the
     # error is bounded relative to y instead.
     zs = [near_real; [complex(copysign(0.3 + 2.7rand(rng), randn(rng)),
