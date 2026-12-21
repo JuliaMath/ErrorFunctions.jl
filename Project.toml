@@ -1,6 +1,6 @@
 name = "ErrorFunctions"
 uuid = "2c39ee0e-4d4b-4c01-b2d1-d0afa8f63b50"
-version = "0.1.0"
+version = "1.0.0"
 
 [deps]
 IrrationalConstants = "92d709cd-6900-40b7-9082-c6be49f344b6"
