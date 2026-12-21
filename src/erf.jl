@@ -49,24 +49,18 @@ function _erf(x::Float64)
             return fma(x, @inline(evalpoly(x2, PA)), x)  # the fma is required for accuracy
         else
             # 0.5 <= |x| < 0.84375
-            # Rational approximation on [0x1p-28, 0.84375]
-            NA = (0x1.06eba8214db68p-3, -0x1.4cd7d691cb913p-2, -0x1.d2a51dbd7194fp-6,
-                  -0x1.7a291236668e4p-8, -0x1.8ead6120016acp-16)
-            DA = (1, 0x1.97779cddadc09p-2, 0x1.0a54c5536cebap-4, 0x1.4d022c4d36b0fp-8,
-                  0x1.15dc9221c1a1p-13, -0x1.09c4342a2612p-18)
-            return fma(@inline(evalpoly(x2, NA)) / @inline(evalpoly(x2, DA)), x, x)
+            # Rational approximation on [0x1p-28, 0.84375], shared with erfc
+            R = @inline(evalpoly(x2, erf_small_num(Float64))) /
+                @inline(evalpoly(x2, erf_small_den(Float64)))
+            return fma(R, x, x)
         end
     elseif ia < 0x3ff4
         # 0.84375 <= |x| < 1.25
-        # Rational approximation on [0.84375, 1.25]
-        NB = (-0x1.359b8bef77538p-9, 0x1.a8d00ad92b34dp-2, -0x1.7d240fbb8c3f1p-2,
-              0x1.45fca805120e4p-2, -0x1.c63983d3e28ecp-4, 0x1.22a36599795ebp-5,
-              -0x1.1bf380a96073fp-9)
-        DB = (1, 0x1.b3e6618eee323p-4, 0x1.14af092eb6f33p-1, 0x1.2635cd99fe9a7p-4,
-              0x1.02660e763351fp-3, 0x1.bedc26b51dd1cp-7, 0x1.88b545735151dp-7)
-        C = 0x1.b0ac16p-1
+        # Rational approximation on [0.84375, 1.25], shared with erfc
         a = abs(x) - 1.0
-        return copysign(C + @inline(evalpoly(a, NB)) / @inline(evalpoly(a, DB)), x)
+        R = @inline(evalpoly(a, erf_mid_num(Float64))) /
+            @inline(evalpoly(a, erf_mid_den(Float64)))
+        return copysign(erf_erx(Float64) + R, x)
     elseif ia < 0x4000
         # 1.25 <= |x| < 2.0
         a = abs(x) - 1.25

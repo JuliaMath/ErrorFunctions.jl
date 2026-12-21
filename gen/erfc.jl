@@ -47,8 +47,8 @@ for (T, K, amax, n, m) in ((Float32, big(5) / 2, big(10.06), 9, 4),)
     ce, _, ee = ratfit(Q3, r -> r^3 / expm1(r + big"1e-70"), -0.36, 0.36, m, 0; sk = 1,
                        lawson = 300)
     println("# $T fit errors: p ", Float64(ep), ", expm1 (relative) ", Float64(ee))
-    println("erfc_ln2(::Type{$T}) = ", (T(log(big(2))), T(log(big(2)) - T(log(big(2))))))
-    println("erfc_expm1_poly(::Type{$T}) = ", show_tuple(T, ce))
+    println("exp_ln2(::Type{$T}) = ", (T(log(big(2))), T(log(big(2)) - T(log(big(2))))))
+    println("exp_expm1_poly(::Type{$T}) = ", show_tuple(T, ce))
     println("erfc_p0(::Type{$T}) = ", (c0, T(c[1] - c0)))
     println("erfc_p_poly(::Type{$T}) = ", show_tuple(T, c[2:end]))
 end

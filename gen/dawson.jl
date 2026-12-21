@@ -63,7 +63,7 @@ function fit_tail(xT, n)
 end
 
 # (expm1(r) - r - r²/2)/r³ on |r| ≤ 0.35, for exp(a²) in erfi; the Float32 method
-# reuses `erfc_expm1_poly(Float32)` from gen/erfc.jl
+# reuses `exp_expm1_poly(Float32)` from gen/erfc.jl
 function fit_expm1(n)
     Q3(r) = abs(r) < big"1e-40" ? big(1) / 6 + r / 24 : (expm1(r) - r - r^2 / 2) / r^3
     c, _, e = ratfit(Q3, r -> r^3 / expm1(r + big"1e-70"), -0.35, 0.35, n, 0; sk = 1,
@@ -103,7 +103,7 @@ for (T, degs) in ((Float64, (small = (9, 9), peak = 7, mid = (7, 9, 10), tail = 
     if T == Float64
         c, e = fit_expm1(9)
         println("# expm1 (relative) ", Float64(e))
-        println("erfi_ln2(::Type{$T}) = ", hilo(T, log(big(2))))
-        println("erfi_expm1_poly(::Type{$T}) = ", show_tuple(T, c))
+        println("exp_ln2(::Type{$T}) = ", hilo(T, log(big(2))))
+        println("exp_expm1_poly(::Type{$T}) = ", show_tuple(T, c))
     end
 end
