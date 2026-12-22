@@ -110,7 +110,10 @@ function complex_zeros(f, rng, ::Type{T}, n) where {T}
             w = f(z)
             z -= w / derivative(f, z, w)
         end
-        isfinite(z) && 0.01 < abs(z) < 7 && abs(f(z)) < 1e-8 && push!(zs, z)
+        # A small f(z) is not enough: erfc also decays towards +∞
+        w = f(z)
+        isfinite(z) && 0.01 < abs(z) < 7 && abs(w / derivative(f, z, w)) < 1e-8 &&
+            push!(zs, z)
     end
     return zs
 end

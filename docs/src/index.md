@@ -99,6 +99,5 @@ throws a `MethodError`.
 ## GPUs
 
 Except for `BigFloat` arguments, the functions make no calls into C libraries, so they can
-be used inside GPU kernels without device-specific replacements. The complex functions
-compute in `ComplexF64` regardless of the argument type, so they need a device with
-`Float64` support. See [Accuracy](@ref) for how device math libraries affect the results.
+be used inside GPU kernels without device-specific replacements. See [Accuracy](@ref) for how
+device math libraries affect the results.
