@@ -38,8 +38,9 @@ For `ComplexF64` arguments, accuracy was measured in random samples, and in the 
 where a search over `ComplexF32` arguments found the largest errors, by the
 normwise relative error ``|f(z) - \hat f(z)| / |f(z)|``. Where the condition number
 ``\kappa = |z f'(z) / f(z)|`` is at most 4, the error was at most 4 eps for all six
-functions. Near the zeros of the functions and where terms cancel, rounding errors are
-amplified by ``\kappa``; there, the error stayed below 5 eps plus ``\kappa/8``.
+functions. The tests check that the error is at most ``3 + \kappa`` eps everywhere, also at
+the zeros of the functions. This is what a backward stable algorithm achieves: the result
+is within 3 eps of the exact value at a point within ``|z|`` eps of ``z``.
 
 Near the real axis (``10^{-25} \le |y| \le 0.1`` and ``10^{-3} \le |x| \le 32`` for
 ``z = x + iy``), each component of the result has an error of at most about 10 ulp (for

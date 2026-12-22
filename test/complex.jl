@@ -72,25 +72,47 @@ end
 
 # Normwise error in units of eps(T), relative to max(|ref|, floatmin(T)); 0 if both
 # overflow.
-function normwise(fz::Complex{T}, ref::Complex{BigFloat}) where {T}
+function normwise(fz::Complex{T}, ref::Complex) where {T}
     nr = abs(ref)
     isinf(T(nr)) && return isinf(abs(fz)) ? 0.0 : Inf
-    return Float64(abs(Complex{BigFloat}(fz) - ref) / max(nr, floatmin(T))) / eps(T)
+    return Float64(abs(fz - ref) / max(nr, floatmin(T))) / eps(T)
+end
+
+# f'(z), given w = f(z)
+function derivative(f, z::Complex{T}, w::Complex{T}) where {T}
+    k = 2 / sqrt(T(π))
+    return f === erf ? k * exp(-z^2) :
+           f === erfc ? -k * exp(-z^2) :
+           f === erfcx ? 2z * w - k :
+           f === erfi ? k * exp(z^2) :
+           f === dawson ? 1 - 2z * w :
+           im * k - 2z * w
 end
 
 # Condition number |z f'(z)/f(z)|
-function condition(f, z::Complex, ref::Complex{BigFloat})
+function condition(f, z::Complex, ref::Complex{T}) where {T}
     setprecision(BigFloat, 256) do
-        zb = Complex{BigFloat}(z)
-        k = 2 / sqrt(BigFloat(π))
-        d = f === erf ? k * exp(-zb^2) :
-            f === erfc ? -k * exp(-zb^2) :
-            f === erfcx ? 2zb * ref - k :
-            f === erfi ? k * exp(zb^2) :
-            f === dawson ? 1 - 2zb * ref :
-            2im / sqrt(BigFloat(π)) - 2zb * ref
-        Float64(abs(zb * d / ref))
+        zt = Complex{T}(z)
+        Float64(abs(zt * derivative(f, zt, ref) / ref))
     end
+end
+
+# Normwise error relative to the limit (3 + κ) eps for a backward stable algorithm: κ allows
+# for a change of z by eps·|z|, and 3 for rounding errors in the result.
+stability(f, z, ref) = normwise(f(z), ref) / (3 + condition(f, z, ref))
+
+# Zeros of f, up to the rounding of z
+function complex_zeros(f, rng, ::Type{T}, n) where {T}
+    zs = Complex{T}[]
+    while length(zs) < n
+        z = complex(10rand(rng) - 5, 10rand(rng) - 5)
+        for _ in 1:12                                        # Newton's method
+            w = f(z)
+            z -= w / derivative(f, z, w)
+        end
+        isfinite(z) && 0.01 < abs(z) < 7 && abs(f(z)) < 1e-8 && push!(zs, z)
+    end
+    return zs
 end
 
 function complex_samples(rng, n)
@@ -125,19 +147,24 @@ function complex_refs(zs)
 end
 
 @testset "complex accuracy" begin
-    # Normwise relative error, allowing for the amplification of rounding errors by the
-    # condition number of f near its zeros and where e^{±z²} and w cancel.
+    # Backward stability, over the plane and at the zeros of f
     rng = Xoshiro(20261218)
     n = EXHAUSTIVE ? 20_000 : 600
     for T in (Float64, Float32)
         zs = Complex{T}.(complex_samples(rng, n))
         refs = complex_refs(zs)
         for (j, f) in enumerate(CFUNS)
-            worst = maximum(eachindex(zs)) do i
-                normwise(f(zs[i]), refs[i, j]) / (5 + condition(f, zs[i], refs[i, j]) / 8)
-            end
-            @test worst <= 1
+            @test maximum(i -> stability(f, zs[i], refs[i, j]), eachindex(zs)) <= 1
         end
+    end
+    for f in CFUNS
+        zs = complex_zeros(f, rng, Float64, n ÷ 4)
+        @test maximum(z -> stability(f, z, ref_complex(f, z)), zs) <= 1
+        # The ComplexF64 results are accurate enough as references for ComplexF32
+        zs = [complex_zeros(f, rng, Float32, 1000);
+              [ComplexF32(a * (2rand(rng) - 1), a * (2rand(rng) - 1))
+               for a in (2.5, 7) for _ in 1:10^5]]
+        @test maximum(z -> stability(f, z, f(ComplexF64(z))), zs) <= 1
     end
     # The trapezoidal sum and its pole correction partly cancel here
     z = complex(0.03081213544972119, 0.8758249173110998)
@@ -149,8 +176,8 @@ end
     @test all(range(-1.0f0, 1.0f0, length = 10^5)) do x
         maximum(abs, ErrorFunctions._sincospi(x) .- sincospi(Float64(x))) <= eps(Float32)
     end
-    # Componentwise error near the axes, in ulps of each component. (Near the imaginary
-    # axis, Re erfc(z) = 1 - Re erf(z) can cancel, so erfc is omitted there.)
+    # Near the axes, the smaller component is accurate too, which stability does not imply.
+    # (Near the imaginary axis, Re erfc(z) = 1 - Re erf(z) can cancel, so erfc is omitted.)
     near_real = [complex(copysign(exp10(-3 + 4.5rand(rng)), randn(rng)),
                          exp10(-25 + 24rand(rng))) for _ in 1:n÷2]
     near_imag = [complex(exp10(-25 + 24.7rand(rng)),
@@ -158,8 +185,9 @@ end
     # Float32 results overflow or underflow for |z| > 9
     f32(zs) = ComplexF32.(filter(z -> abs(z) < 9, zs))
     real_fs = (erf, erfc, erfcx, erfi, faddeeva)
-    for (zs, fs) in ((near_real, real_fs), (near_imag, (erf,)),
-                     (f32(near_real), real_fs), (f32(near_imag), (erf,)))
+    # The limit is higher for near_imag, which has points next to zeros of one component
+    for (zs, fs, limit) in ((near_real, real_fs, 10), (near_imag, (erf,), 15),
+                            (f32(near_real), real_fs, 10), (f32(near_imag), (erf,), 15))
         refs = complex_refs(zs)
         for f in fs
             j = findfirst(==(f), CFUNS)
@@ -167,11 +195,11 @@ end
                 fz = f(zs[i])
                 max(ulps(real(fz), real(refs[i, j])), ulps(imag(fz), imag(refs[i, j])))
             end
-            @test m <= 15
+            @test m <= limit
         end
     end
-    # Componentwise error where the power series and the trapezoidal sums meet. Both cancel
-    # there, equally so for Float32 and Float64, and Float32 allows many samples.
+    # Where the power series and the trapezoidal sums meet, the terms of both cancel. Float32
+    # shows the same errors as Float64, and allows many samples.
     for (f, a, b) in ((faddeeva, 0.4, 1.4), (erfcx, 0.2, 0.7), (erfi, 1.1, 1.55))
         m = maximum(1:10^5) do _
             z = ComplexF32(copysign(a + (b - a) * rand(rng), randn(rng)),
