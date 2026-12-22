@@ -142,6 +142,7 @@
             end
         end
         @test dawson(big(1e10)) ≈ 5.00000000000000000025e-11 rtol=2*eps()
+        @test dawson(nextfloat(big(0.0))) == nextfloat(big(0.0))    # x² underflows
         @test isnan(dawson(BigFloat(NaN)))
         @test isnan(erfi(BigFloat(NaN)))
         @test dawson(BigFloat(Inf)) == 0

@@ -22,8 +22,7 @@ See also: [`erf(x)`](@ref erf), [`dawson(x)`](@ref dawson).
 - `Float32`/`Float64`: a polynomial for ``|x| < 0.75``; otherwise
   ``\operatorname{erfi}(x) = \frac{2}{\sqrt{\pi}} e^{x^2} \operatorname{dawson}(x)``, with
   ``x^2``, ``e^{x^2}`` and the product carried in extra precision.
-- `BigFloat`: the power series [DLMF 7.6.1](https://dlmf.nist.gov/7.6.1) with ``z = ix``,
-  or ``\frac{2}{\sqrt{\pi}} e^{x^2} \operatorname{dawson}(x)`` for large ``x``.
+- `BigFloat`: ``\frac{2}{\sqrt{\pi}} e^{x^2} \operatorname{dawson}(x)`` with guard bits.
 - `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
   `ComplexF16` is computed in `ComplexF32`.
 """
@@ -270,67 +269,3 @@ dawson_tail(::Type{Float32}) =
 
 _erfi(x::Float16) = Float16(_erfi(Float32(x)))
 _dawson(x::Float16) = Float16(_dawson(Float32(x)))
-
-# BigFloat. With S(x) = Σₙ x^(2n+1)/(n!(2n+1)) = ∫₀ˣ exp(t²) dt, erfi(x) = (2/√π)·S(x) and
-# dawson(x) = exp(-x²)·S(x). The terms of S are all positive. For x² > p + 16, with p the
-# precision, the asymptotic series dawson(x) ~ (1/2x)·Σₖ (2k-1)!!/(2x²)^k reaches precision
-# p before its terms start to grow, and is used instead.
-_bigfloat_series_ok(x::BigFloat) = x^2 <= precision(BigFloat) + 16
-
-function _bigfloat_S(x::BigFloat)
-    x2 = x * x
-    t = s = x
-    ϵ = eps(BigFloat) / 8
-    n = 0
-    while true
-        n += 1
-        t *= x2 / n
-        w = t / (2n + 1)
-        s += w
-        w <= ϵ * s && return s
-    end
-end
-
-# dawson(x) for x² > p + 16. The terms decrease while 2k+1 < 2x², and the smallest one is
-# about exp(-x²) < 2^-(p+16).
-function _bigfloat_dawson_asymptotic(x::BigFloat)
-    ϵ = eps(BigFloat) / 8
-    v = 1 / (2 * x * x)
-    k = 1
-    s = w = v
-    while w > ϵ
-        k += 2
-        w *= k * v
-        s += w
-    end
-    return (1 + s) / (2x)
-end
-
-# Guard bits for exp(±x²), whose relative error is the absolute error of x², plus margin
-# for the rounding errors accumulated over the terms of a series
-_bigfloat_guard(x::BigFloat) = 32 + 2 * clamp(exponent(x), 0, 64)
-
-function _dawson(x::BigFloat)
-    (isnan(x) || iszero(x)) && return x
-    isinf(x) && return copysign(BigFloat(0), x)
-    a = abs(x)
-    p = precision(BigFloat)
-    y = setprecision(BigFloat, p + _bigfloat_guard(a)) do
-        b = BigFloat(a)
-        _bigfloat_series_ok(b) ? exp(-b^2) * _bigfloat_S(b) : _bigfloat_dawson_asymptotic(b)
-    end
-    return copysign(BigFloat(y; precision = p), x)
-end
-
-function _erfi(x::BigFloat)
-    (isnan(x) || iszero(x) || isinf(x)) && return x
-    a = abs(x)
-    p = precision(BigFloat)
-    y = setprecision(BigFloat, p + _bigfloat_guard(a)) do
-        b = BigFloat(a)
-        c = 2 / sqrt(BigFloat(π))
-        _bigfloat_series_ok(b) ? c * _bigfloat_S(b) :
-                                 c * exp(b^2) * _bigfloat_dawson_asymptotic(b)
-    end
-    return copysign(BigFloat(y; precision = p), x)
-end

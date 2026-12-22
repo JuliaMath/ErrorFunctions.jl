@@ -57,6 +57,13 @@ For `ComplexF32` arguments, the errors are similar in units of the `Float32` pre
 results, the normwise relative error was at most 4 eps where ``\kappa \le 4``. `ComplexF16`
 arguments are computed in `ComplexF32` and rounded.
 
+For `Complex{BigFloat}` arguments, the functions compute with guard bits, so that the
+normwise relative error is about 1 eps away from the zeros of the functions. At the zeros,
+it is at most ``3 + \kappa`` eps, as for `ComplexF64`. The tests check this at 24 to 1000
+bits of precision. A component much smaller than the other one can have a larger relative
+error. Results that depend on the phase of ``e^{-z^2}`` are not accurate where both
+components of ``z`` exceed about ``2^{64}``.
+
 ## GPUs
 
 Inside GPU kernels, elementary functions such as `exp`, `expm1`, `log` and `sin` use the
