@@ -1,6 +1,5 @@
 # Generates constants used by the complex methods in src/faddeeva.jl: the weights exp(-t²)/π
-# of the trapezoidal and midpoint rules, and the Float32 polynomials for sin and cos. See
-# that file for their use.
+# of the trapezoidal and midpoint rules, and the Float32 polynomials for sin and cos.
 #
 # From the package root, run
 #
