@@ -55,6 +55,8 @@ See also: [`erfcx(x)`](@ref erfcx), [`erf(x)`](@ref erf).
   Parts of the code derive from the
   [Faddeeva Package](http://ab-initio.mit.edu/Faddeeva) by Steven G. Johnson (MIT
   license).
+- `Complex{BigFloat}`: the same rules, with the step chosen from the precision, and more
+  guard bits where terms cancel.
 """
 faddeeva(z::Number) = _faddeeva(float(complex(z)))
 
@@ -98,7 +100,7 @@ end
 # exp(-z²)·v for z = x + iy. The rounding errors of Re(-z²) and Im(-z²) are kept, as large
 # arguments of `exp`, `cos` and `sin` would amplify them. When exp(Re(-z²)) overflows, it is
 # applied as two factors, so that a finite product stays finite.
-@inline function _expmsq_mul(x::T, y::T, v::Complex{T}) where {T<:Union{Float32,Float64}}
+@inline function _expmsq_mul(x::T, y::T, v::Complex{T}) where {T}
     big = T === Float32 ? T(0x1p60) : T(0x1p500)        # its square does not overflow
     if abs(x) < big && abs(y) < big
         x2, x2l = two_prod(x, x)
@@ -126,13 +128,13 @@ end
 end
 
 # exp(-x²) and exp(x²) for real x, with the rounding error of x² kept out of `exp`.
-@inline function _expmsq(x::T) where {T<:Union{Float32,Float64}}
+@inline function _expmsq(x::T) where {T}
     h, l = two_prod(x, x)
     h > 746 && return zero(T)              # exp(-h) underflows, and l may be NaN
     e = exp(-h)
     return fma(-e, l, e)
 end
-@inline function _expsq(x::T) where {T<:Union{Float32,Float64}}
+@inline function _expsq(x)
     h, l = two_prod(x, x)
     e = exp(h)
     return isfinite(e) ? fma(e, l, e) : e
@@ -161,15 +163,15 @@ w_mid(::Type{Float32}) = (
     8.234072f-6, 2.4864744f-7, 4.5541366f-9, 5.059189f-11, 3.4088544f-13, 0.0f0, 0.0f0,
     0.0f0, 0.0f0, 0.0f0)
 
-# (2ihz/π)·Σ exp(-t²)/(z² - t²) for z = x + iy, h = 1/2 and t = t0, t0 + h, …. The terms of
-# the real part are all positive.
-@inline function _w_sum(x::T, y::T, t0::T, weights::NTuple{N,T}) where {T,N}
+# (2ihz/π)·Σ exp(-t²)/(z² - t²) for z = x + iy and t = t0, t0 + h, …, with the weights
+# (2h/π)·exp(-t²). The terms of the real part are all positive.
+@inline function _w_sum(x::T, y::T, t0::T, h::T, weights) where {T}
     y2 = y * y
     r2 = fma(x, x, y2)
     q = 4 * (x * x) * y2
     re = im = zero(T)
-    @inbounds @simd for n in 1:N
-        t = t0 + T(n - 1) / 2               # exact, as is t²
+    @inbounds @simd for n in eachindex(weights)
+        t = t0 + T(n - 1) * h               # exact for h = 1/2, as is t²
         d = (x - t) * (x + t) - y2          # Re(z² - t²)
         g = weights[n] / muladd(d, d, q)
         re += g * (r2 + t * t)
@@ -185,37 +187,43 @@ end
 # whichever has its nodes farther from x. The second term is the residue at the pole t = z,
 # with Q = 1 - i·cot(πz/h) or 1 + i·tan(πz/h) respectively. It does not belong in the
 # formula for y ≥ π/h, and is also dropped where it is negligible next to R.
-@inline function _w_parts(x::T, y::T) where {T<:Union{Float32,Float64}}
+@inline function _w_parts(x::T, y::T) where {T}
     zQ, mQ = Complex(zero(T)), Complex(-one(T))
     # the relative error of the asymptotic form is 1/(2|z|²)
     x + y > (T === Float32 ? T(1e4) : T(2e8)) && return _w_asymptotic(x, y), zQ, mQ, false
     if y > T(6.28) || (x > T(6.5) && (y > T(0.1) || (x > 8 && y > T(1e-10)) || x > 28))
-        return _w_sum(x, y, T(0.25), w_mid(T)), zQ, mQ, false
+        return _w_sum(x, y, T(0.25), T(0.5), w_mid(T)), zQ, mQ, false
     end
     f = 2x - round(2x)                      # x/h modulo 1, exact
     mid = abs(f) <= T(0.25)
-    R = _w_sum(x, y, ifelse(mid, T(0.25), zero(T)), ifelse(mid, w_mid(T), w_trap(T)))
+    t0, weights = ifelse(mid, T(0.25), zero(T)), ifelse(mid, w_mid(T), w_trap(T))
+    R = _w_sum(x, y, t0, T(0.5), weights)
+    return R, _w_pole(f, 2y, mid)..., true
+end
+
+# Q and Q - 1 for f = x/h modulo 1 and u = y/h
+@inline function _w_pole(f::T, u::T, mid) where {T}
     sn, cs = _sincospi(2f)
     # The choice of rule makes ±cs ≥ 0, so nothing below cancels.
     sn, cs = ifelse(mid, sn, -sn), ifelse(mid, cs, -cs)
-    em = expm1(T(12.566370614359172) * y)   # exp(2πy/h) - 1
+    em = expm1(2 * T(π) * u)                # exp(2πy/h) - 1
     E = em + 1
     iE = 1 / E
     D = (E + iE) / 2 + cs
-    return R, Complex((iE + cs) / D, sn / D), Complex(-(em + em * iE) / (2D), sn / D), true
+    return Complex((iE + cs) / D, sn / D), Complex(-(em + em * iE) / (2D), sn / D)
 end
 
 # w(z) ≈ i/(√π·z) for large |z| and x, y ≥ 0, scaled to avoid overflow
-@inline function _w_asymptotic(x::T, y::T) where {T<:Union{Float32,Float64}}
+@inline function _w_asymptotic(x::T, y::T) where {T}
     if x > y
         s = y / x
-        d = T(ISPI) / (x + s * y)
+        d = T(invsqrtπ) / (x + s * y)
         return Complex(d * s, d)
     elseif isinf(y)
         return Complex(zero(T), zero(T))
     else
         s = x / y
-        d = T(ISPI) / (s * x + y)
+        d = T(invsqrtπ) / (s * x + y)
         return Complex(d, d * s)
     end
 end
@@ -230,6 +238,11 @@ function _faddeeva(z::Complex{T}) where {T<:Union{Float32,Float64}}
         d = T(2 * ISPI) * _dawson_taylor(z)
         return _expmsq_mul(x0, y, Complex(one(T))) + Complex(-imag(d), real(d))
     end
+    return _w_trapezoidal(z)
+end
+
+function _w_trapezoidal(z::Complex{T}) where {T}
+    x0, y = reim(z)
     x = abs(x0)
     R, Q, Qm1, corrected = _w_parts(x, abs(y))
     if y > 0
@@ -242,11 +255,11 @@ function _faddeeva(z::Complex{T}) where {T<:Union{Float32,Float64}}
     return x0 < 0 ? conj(w) : w             # w(-conj(z)) = conj(w(z))
 end
 
-_erfcx(z::Complex{<:Union{Float32,Float64}}) = _faddeeva(Complex(-imag(z), real(z)))
+_erfcx(z::Complex) = _faddeeva(Complex(-imag(z), real(z)))
 
 # For z = x + iy with x ≥ 0 and w(iz) = R + exp(z²)·Q, return exp(-z²)·R, Q and Q - 1. Then
 # erfc(z) = exp(-z²)·R + Q and erf(z) = -(exp(-z²)·R + (Q - 1)).
-@inline function _erfc_parts(x::T, y::T) where {T<:Union{Float32,Float64}}
+@inline function _erfc_parts(x, y)
     R, Q, Qm1, _ = _w_parts(abs(y), x)
     if y > 0                                # iz = -y + ix
         R, Q, Qm1 = conj(R), conj(Q), conj(Qm1)
@@ -286,7 +299,7 @@ erf_taylor(::Type{Float32}) =
      0.000120553326f0, 1.492565f-5, 1.6462114f-6, 1.6365844f-7, 1.4807193f-8, 1.2290555f-9,
      9.422759f-11, 6.7113667f-12, 4.4632242f-13, 2.7835163f-14)
 
-function _erfi(z::Complex{<:Union{Float32,Float64}})
+function _erfi(z::Complex)
     e = _erf(Complex(-imag(z), real(z)))
     return Complex(imag(e), -real(e))
 end
@@ -328,7 +341,7 @@ end
 
 # dawson(x + iy) = Σ cₙ·(iy)ⁿ for |y| ≤ 0.1, truncated after n = 13 (Float64) or n = 7
 # (Float32), where c₀ = dawson(x), c₁ = 1 - 2x·c₀ and n·cₙ = -2(x·cₙ₋₁ + cₙ₋₂)
-function _dawson_near_real(x::T, y::T) where {T<:Union{Float32,Float64}}
+function _dawson_near_real(x::T, y::T) where {T}
     a = dawson(x)
     b = fma(-2x, a, one(T))
     re, im = a, b
