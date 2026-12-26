@@ -90,8 +90,7 @@ end
 end
 
 # exp(-z²)·v for z = x + iy. The rounding errors of Re(-z²) and Im(-z²) are kept, as large
-# arguments of `exp`, `cos` and `sin` would amplify them. When exp(Re(-z²)) overflows, it is
-# applied as two factors, so that a finite product stays finite.
+# arguments of `exp`, `cos` and `sin` would amplify them.
 @inline function _expmsq_mul(x::T, y::T, v::Complex{T}) where {T<:Union{Float32,Float64}}
     big = T === Float32 ? T(0x1p60) : T(0x1p500)        # its square does not overflow
     if abs(x) < big && abs(y) < big
@@ -109,14 +108,7 @@ end
     r < -746 && isfinite(v) && return zero(v)
     s, c = _sincos(p)
     uv = Complex(fma(-pl, s, c), fma(pl, c, s)) * v
-    if r < (T === Float32 ? 88 : 709)
-        e = exp(r)
-        return fma(e, rl, e) * uv
-    else
-        e = exp(r / 2)
-        e = isfinite(e) ? fma(e, rl / 2, e) : e
-        return (e * uv) * e
-    end
+    return _exp_mul(r, rl, uv)
 end
 
 const ISPI = 0.56418958354775628694807945156       # 1/√π

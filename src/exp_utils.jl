@@ -54,15 +54,24 @@ exp_expm1_poly(::Type{Float64}) =
      0.00019841269887560064, 2.4801587191989627e-5, 2.7557242365786675e-6,
      2.755738975482919e-7, 2.510979719704939e-8, 2.087894820065201e-9)
 
+# exp(h + l)·v, to first order in l. When exp(h) may overflow, it is applied as two factors,
+# so that a finite product stays finite.
+@inline function _exp_mul(h::T, l::T, v) where {T<:Union{Float32,Float64}}
+    if h < (T === Float32 ? 88 : 709)
+        e = exp(h)
+        return fma(e, l, e) * v
+    else
+        e = exp(h / 2)
+        e = isfinite(e) ? fma(e, l / 2, e) : e
+        return (e * v) * e
+    end
+end
+
 # exp(-x²) and exp(x²) for real x, with the rounding error of x² kept out of `exp`.
 @inline function _expmsq(x::T) where {T<:Union{Float32,Float64}}
     h, l = two_prod(x, x)
     h > 746 && return zero(T)              # exp(-h) underflows, and l may be NaN
-    e = exp(-h)
-    return fma(-e, l, e)
+    return _exp_mul(-h, -l, one(T))
 end
-@inline function _expsq(x::T) where {T<:Union{Float32,Float64}}
-    h, l = two_prod(x, x)
-    e = exp(h)
-    return isfinite(e) ? fma(e, l, e) : e
-end
+@inline _expsq(x::T) where {T<:Union{Float32,Float64}} =
+    _exp_mul(two_prod(x, x)..., one(T))
