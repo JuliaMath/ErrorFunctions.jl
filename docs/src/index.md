@@ -21,7 +21,8 @@ ErrorFunctions.jl computes the error function and related functions in pure Juli
 
 Real arguments may be `Float16`, `Float32`, `Float64` or `BigFloat`; integers and other
 real numbers are converted with `float`. Complex arguments may be `ComplexF16`,
-`ComplexF32` or `ComplexF64`. All functions return `missing` for `missing`.
+`ComplexF32`, `ComplexF64` or `Complex{BigFloat}`. All functions return `missing` for
+`missing`.
 
 ## Installation
 

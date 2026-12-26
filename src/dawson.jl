@@ -302,12 +302,12 @@ _erfi(x::Float16) = Float16(_erfi(Float32(x)))
 _dawson(x::Float16) = Float16(_dawson(Float32(x)))
 
 # BigFloat. With S(x) = Σₙ x^(2n+1)/(n!(2n+1)) = ∫₀ˣ exp(t²) dt, erfi(x) = (2/√π)·S(x) and
-# dawson(x) = exp(-x²)·S(x). The terms of S are all positive. For x² > p + 16, with p the
-# precision, the asymptotic series dawson(x) ~ (1/2x)·Σₖ (2k-1)!!/(2x²)^k reaches precision
-# p before its terms start to grow, and is used instead.
+# dawson(x) = exp(-x²)·S(x). The terms of S are all positive for real x. For x² > p + 16,
+# with p the precision, the asymptotic series dawson(x) ~ (1/2x)·Σₖ (2k-1)!!/(2x²)^k
+# reaches precision p before its terms start to grow, and is used instead.
 _bigfloat_series_ok(x::BigFloat) = x^2 <= precision(BigFloat) + 16
 
-function _bigfloat_S(x::BigFloat)
+function _bigfloat_S(x)
     x2 = x * x
     t = s = x
     ϵ = eps(BigFloat) / 8
@@ -317,7 +317,7 @@ function _bigfloat_S(x::BigFloat)
         t *= x2 / n
         w = t / (2n + 1)
         s += w
-        w <= ϵ * s && return s
+        abs(w) <= ϵ * abs(s) && return s
     end
 end
 
