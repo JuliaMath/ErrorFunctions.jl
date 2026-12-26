@@ -25,8 +25,8 @@ See also:
   [ARM optimized-routines `erf.c`](https://github.com/ARM-software/optimized-routines/blob/master/math/erf.c)
   (MIT OR Apache-2.0 WITH LLVM-exception).
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
-- `Complex`: power series for ``|x| < 1/2``, otherwise from [`faddeeva`](@ref);
-  `ComplexF16` and `ComplexF32` are computed in `ComplexF64`.
+- `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
+  `ComplexF16` is computed in `ComplexF32`.
 """
 erf(x::Number) = _erf(float(x))
 

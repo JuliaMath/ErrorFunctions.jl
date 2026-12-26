@@ -1,5 +1,5 @@
-# Generates the Algorithm 916 constants used by the complex methods in src/faddeeva.jl:
-# a, a², 2a/π, π/a, exp(-π²/a²) and the table exp(-a²n²). See that file for their use.
+# Generates constants used by the complex methods in src/faddeeva.jl: the weights exp(-t²)/π
+# of the trapezoidal and midpoint rules, and the Float32 polynomials for sin and cos.
 #
 # From the package root, run
 #
@@ -9,32 +9,37 @@
 
 setprecision(BigFloat, 256)
 
-# a = π/√(-log(ϵ/2) + 7), rounded to 46 significant bits so that a·n is exact for n < 128
-a0 = big(π) / sqrt(-log(big(eps(Float64)) / 2) + 7)
-a = round(Float64(a0) * 2.0^45) / 2.0^45
-ab = big(a)
-
-println("const W_A = ", repr(a))
-println("const W_A2 = ", repr(Float64(ab^2)))
-println("const W_C = ", repr(Float64(2ab / big(π))))
-println("const W_PIA = ", repr(Float64(big(π) / ab)))
-println("const W_EXPMPIA2 = ", repr(Float64(exp(-(big(π) / ab)^2))))
-
-# exp(-a²n²) for n = 1, 2, … until it drops below 1e-300, followed by zero
-table = Float64[]
-for n in 1:200
-    v = Float64(exp(-ab^2 * n^2))
-    v < 1e-300 && break
-    push!(table, v)
-end
-print("const W_EXPA2N2 = (")
-line = "\n    "
-for v in table
-    item = repr(v) * ", "
-    if length(line) + length(item) > 93
-        print(rstrip(line))
-        global line = "\n    "
+function print_tuple(name, values)
+    print(name, " = (")
+    line = "\n    "
+    for v in values
+        item = repr(v) * ", "
+        if length(line) + length(item) > 93
+            print(rstrip(line))
+            line = "\n    "
+        end
+        line *= item
     end
-    global line *= item
+    println(rstrip(line, [' ', ',']), ")")
 end
-println(line, "0.0)")
+
+# The node t = 0 of the trapezoidal rule on (-∞, ∞) is halved, as the sums are over t ≥ 0.
+weight(t) = exp(-big(t)^2) / big(π) / (t == 0 ? 2 : 1)
+
+for (T, n, tmax) in ((Float64, 13, Inf), (Float32, 16, 5.3))
+    for (name, t0) in (("w_trap", 0.0), ("w_mid", 0.25))
+        ts = t0 .+ (0:n-1) ./ 2
+        print_tuple("$name(::Type{$T})", [t > tmax ? zero(T) : T(weight(t)) for t in ts])
+    end
+end
+
+# Interpolate g(r²) by a polynomial of degree n-1 at the Chebyshev nodes for |r| ≤ π/4
+function fit(g, n)
+    zmax = (big(π) / 4)^2
+    zs = [zmax * (1 + cos((2k - 1) * big(π) / 2n)) / 2 for k in 1:n]
+    return [z^j for z in zs, j in 0:n-1] \ g.(zs)
+end
+
+# sin(r) = r + r³·p(r²) and cos(r) = 1 - r²/2 + r⁴·q(r²)
+print_tuple("sin_poly", Float32.(fit(z -> (sin(sqrt(z)) / sqrt(z) - 1) / z, 3)))
+print_tuple("cos_poly", Float32.(fit(z -> (cos(sqrt(z)) - 1 + z / 2) / z^2, 3)))

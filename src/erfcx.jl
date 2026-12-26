@@ -25,8 +25,7 @@ See also: [`erfc(x)`](@ref erfc), [`faddeeva(z)`](@ref faddeeva).
   with ``\operatorname{erfcx}(x) = 2e^{x^2} - \operatorname{erfcx}(-x)`` for ``x < 0``.
 - `BigFloat`: ``e^{x^2} \operatorname{erfc}(x)`` with guard bits, or the asymptotic series
   [DLMF 7.12.1](https://dlmf.nist.gov/7.12.1) for large ``x``.
-- `Complex`: from [`faddeeva`](@ref); `ComplexF16` and `ComplexF32` are computed in
-  `ComplexF64`.
+- `Complex`: from [`faddeeva`](@ref); `ComplexF16` is computed in `ComplexF32`.
 """
 erfcx(x::Number) = _erfcx(float(x))
 
