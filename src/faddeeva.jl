@@ -303,15 +303,15 @@ end
 # (Float32), where c₀ = dawson(x), c₁ = 1 - 2x·c₀ and n·cₙ = -2(x·cₙ₋₁ + cₙ₋₂)
 function _dawson_near_real(x::T, y::T) where {T<:Union{Float32,Float64}}
     a = dawson(x)
-    b = fma(-2x, a, one(T))
+    b = _dawson_deriv(x, a)
     re, im = a, b
     p = one(T)
     for k in 1:(T === Float32 ? 3 : 6)
-        a = -(1 / T(k)) * (x * b + a)           # c₂ₖ
-        b = -(2 / T(2k + 1)) * (x * a + b)      # c₂ₖ₊₁
+        a = -(1 / T(k)) * muladd(x, b, a)       # c₂ₖ
+        b = -(2 / T(2k + 1)) * muladd(x, a, b)  # c₂ₖ₊₁
         p *= -y * y
-        re += p * a
-        im += p * b
+        re = muladd(p, a, re)
+        im = muladd(p, b, im)
     end
     return Complex(re, y * im)
 end
