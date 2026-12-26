@@ -94,10 +94,10 @@ _erfcx(x::Float16) = Float16(_erfcx(Float32(x)))
 # erfcx'(x) = 2x·erfcx(x) - 2/√π, given E = erfcx(x). For x ≥ 0 the two terms cancel as x
 # grows, so the derivative of erfcx(a) = (1+p)/(1+2a) is used instead:
 # erfcx'(a) = (p' - 2E)/(1+2a), where p' and -2E have the same sign for large a.
-_erfcx_deriv(x::Number, E) = 2 * (x * E - oftype(E, invsqrtπ))
+_erfcx_deriv(x::Number, E) = 2 * muladd(x, E, -oftype(E, invsqrtπ))
 
 function _erfcx_deriv(x::T, E::T) where {T<:Union{Float32,Float64}}
-    x < 0 && return 2 * (x * E - T(invsqrtπ))
+    x < 0 && return 2 * muladd(x, E, -T(invsqrtπ))
     b = x + T(4)
     dp = if x <= 4
         s = 2 * (x / b)                                     # ds/dx = 8/b²
