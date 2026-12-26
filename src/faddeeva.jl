@@ -143,10 +143,10 @@ w_mid(::Type{Float32}) = (
     re = im = zero(T)
     @inbounds @simd for n in 1:N
         t = t0 + T(n - 1) / 2               # exact, as is t²
-        d = (x - t) * (x + t) - y2          # Re(z² - t²)
+        d = muladd(x - t, x + t, -y2)       # Re(z² - t²)
         g = weights[n] / muladd(d, d, q)
-        re += g * (r2 + t * t)
-        im += g * (r2 - t * t)
+        re += g * muladd(t, t, r2)
+        im += g * muladd(-t, t, r2)
     end
     return Complex(y * re, x * im)
 end
