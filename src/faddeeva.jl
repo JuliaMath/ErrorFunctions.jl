@@ -285,7 +285,7 @@ function _dawson(z::Complex{T}) where {T<:Union{Float32,Float64}}
     # Im dawson(x + iy) ≈ y·(1 - 2x·dawson(x)), which changes sign at |x| ≈ 0.924
     iszero(y0) && return Complex(dawson(x0), abs(x0) < T(0.924138873004591767) ? y0 : -y0)
     # dawson(iy) = i·(√π/2)·exp(y²)·erf(y)
-    iszero(x0) && return Complex(x0, spi2 * _expsq(y0) * erf(y0))
+    iszero(x0) && return Complex(x0, _exp_mul(two_prod(y0, y0)..., spi2 * erf(y0)))
     # Near that zero, the terms of the imaginary part cancel in the other formulas
     abs(y0) <= T(0.1) && T(0.5) < abs(x0) < 2 && return _dawson_near_real(x0, y0)
     abs2(z) < T(1.7) && return _dawson_taylor(z)
@@ -293,8 +293,9 @@ function _dawson(z::Complex{T}) where {T<:Union{Float32,Float64}}
     # dawson(z) = (i√π/2)·(exp(-z²) - w(z)), and dawson is odd with real coefficients
     x, y = abs(x0), abs(y0)
     R, _, Qm1, _ = _w_parts(x, y)
-    v = R + _expmsq_mul(x, y, Qm1)
-    return Complex(copysign(spi2, x0) * imag(v), -copysign(spi2, y0) * real(v))
+    # The factor √π/2 is applied first, as exp(-z²) can overflow when the result does not
+    v = spi2 * R + _expmsq_mul(x, y, spi2 * Qm1)
+    return Complex(flipsign(imag(v), x0), -flipsign(real(v), y0))
 end
 
 # dawson(x + iy) = Σ cₙ·(iy)ⁿ for |y| ≤ 0.1, truncated after n = 13 (Float64) or n = 7

@@ -67,11 +67,9 @@ exp_expm1_poly(::Type{Float64}) =
     end
 end
 
-# exp(-x²) and exp(x²) for real x, with the rounding error of x² kept out of `exp`.
+# exp(-x²) for real x, with the rounding error of x² kept out of `exp`.
 @inline function _expmsq(x::T) where {T<:Union{Float32,Float64}}
     h, l = two_prod(x, x)
     h > 746 && return zero(T)              # exp(-h) underflows, and l may be NaN
     return _exp_mul(-h, -l, one(T))
 end
-@inline _expsq(x::T) where {T<:Union{Float32,Float64}} =
-    _exp_mul(two_prod(x, x)..., one(T))
