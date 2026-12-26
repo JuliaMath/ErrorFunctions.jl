@@ -68,6 +68,12 @@ end
     @test isfinite(erfi(complex(28.581630726984724, 10.326627210609995)))
     @test isfinite(imag(erfi(complex(26.93519314273081, 5.0104695284060895e-14))))
     @test isfinite(real(erf(complex(1e-300, 30.0))))
+    # √π/2·exp(-z²) is finite here, but exp(-z²) is not
+    for z in (complex(0.15945314849467346, 26.64857017444165), complex(0.0, 26.643),
+              complex(0.21804777f0, 9.432931f0), complex(0.0f0, 9.423f0))
+        ref = oftype(z, ref_complex(dawson, z))
+        @test all(reim(dawson(z)) .≈ reim(ref))
+    end
 end
 
 # Normwise error in units of eps(T), relative to max(|ref|, floatmin(T)); 0 if both

@@ -81,11 +81,11 @@ end
 # dawson'(x) = 1 - 2x·dawson(x), given D = dawson(x). For |x| ≥ 6 the two terms cancel
 # more and more, so the tail form 2a·dawson(a) = 1 + t·P(t) of `_dawson_parts` gives
 # dawson'(x) = -t·P(t) directly.
-_dawson_deriv(x::Number, D) = 1 - 2 * x * D
+_dawson_deriv(x::Number, D) = muladd(-2x, D, 1)
 
 function _dawson_deriv(x::T, D::T) where {T<:Union{Float32,Float64}}
     a = abs(x)
-    a < 6 && return 1 - 2 * x * D
+    a < 6 && return muladd(-2x, D, one(T))
     t = inv(a)^2
     return -t * @inline(evalpoly(t, dawson_tail(T)))
 end
@@ -97,16 +97,15 @@ _dawson_deriv(x::Float16, D::Float16) = Float16(_dawson_deriv(Float32(x), Float3
 # carried as unevaluated sums of two floats, so that the rounding errors that remain are
 # those of terms small next to the result.
 @inline function _dawson_small(a::T) where {T}
-    s = a * a
-    sl = fma(a, a, -s)
+    s, sl = two_prod(a, a)
     kh, kl = dawson_2_3(T)
     r = fma(s * s, @inline(evalpoly(s, dawson_small(T))), -fma(s, kl, sl * kh))
-    p = -s * kh
+    p, pl = two_prod(-s, kh)
     ch, cl = fast_two_sum(p, r)
-    cl += fma(-s, kh, -p)
-    m = a * ch
+    cl += pl
+    m, ml = two_prod(a, ch)
     y, yl = fast_two_sum(a, m)
-    return y + (yl + (fma(a, ch, -m) + a * cl))
+    return y + (yl + muladd(a, cl, ml))
 end
 
 function _erfi(x::T) where {T<:Union{Float32,Float64}}
@@ -116,16 +115,14 @@ function _erfi(x::T) where {T<:Union{Float32,Float64}}
     Kh, Kl = erfi_2_sqrtpi(T)
     q, r = _dawson_parts(a)
     # (2/√π)·dawson(a) = ph + pl
-    ph = q * Kh
-    pl = fma(q, Kh, -ph) + fma(q, Kl, r * Kh)
+    ph, pl = two_prod(q, Kh)
+    pl += fma(q, Kl, r * Kh)
     # exp(a²)·(ph + pl) = 2^k·(1 + eh + el)·(ph + pl)
-    k, eh, el = _exp_square(a)
-    m = eh * ph
+    k, eh, el = _exp_parts(two_prod(a, a)...)
+    m, ml = two_prod(eh, ph)
     y, yl = fast_two_sum(ph, m)                  # |eh| < 1/2
-    y += yl + (fma(eh, ph, -m) + fma(el, ph, pl * (1 + eh)))
-    # 2^k·y, in two steps because 2^k can exceed floatmax(T)
-    n = unsafe_trunc(Int, k)
-    return copysign(y * pow2(T, n >> 1) * pow2(T, n - (n >> 1)), x)
+    y += yl + (ml + fma(el, ph, pl * (1 + eh)))
+    return copysign(_mul_pow2(y, k), x)
 end
 
 # erfi(a) = a·(K + c) for 0 ≤ a < 0.75, with K = 2/√π, c = (K/3)·s + s²·P(s), s = a², and
@@ -133,46 +130,24 @@ end
 # T, so that the low-order parts stay normal for a near floatmin(T); scaling back is exact
 # unless the result is subnormal.
 @inline function _erfi_small(a::T) where {T}
-    s = a * a
-    sl = fma(a, a, -s)
+    s, sl = two_prod(a, a)
     Kh, Kl = erfi_2_sqrtpi(T)
     kh, kl = erfi_2_3sqrtpi(T)
     r = fma(s * s, @inline(evalpoly(s, erfi_small(T))), fma(s, kl, sl * kh))
-    p = s * kh
+    p, pl = two_prod(s, kh)
     ch, cl = fast_two_sum(p, r)
-    cl += fma(s, kh, -p)
+    cl += pl
     gh, gl = fast_two_sum(Kh, ch)
     gl += Kl + cl
     b = a * pow2(T, precision(T) + 2)
-    m = b * gh
-    y = m + (fma(b, gh, -m) + b * gl)
+    m, ml = two_prod(b, gh)
+    y = m + muladd(b, gl, ml)
     return y * pow2(T, -precision(T) - 2)
 end
 
 # erfi(x) overflows for |x| above about 26.71 (Float64) and 9.57 (Float32)
 erfi_xmax(::Type{Float64}) = 27.0
 erfi_xmax(::Type{Float32}) = 10.0f0
-
-# exp(a²) = 2^k·(1 + eh + el) for 0.75 ≤ a < erfi_xmax, with eh + el = exp(r) - 1 carried
-# as an unevaluated sum of two floats. Here a² = h + l exactly, k = round(h/log(2)),
-# r = h - k·log(2)_hi is exact (|r| ≤ 0.35, and r is a multiple of ulp(1/2)), and
-# rlo = l - k·log(2)_lo enters to first order. expm1(r) = r + r²/2 + r³·Q(r), with Q a
-# polynomial.
-@inline function _exp_square(a::T) where {T}
-    ln2hi, ln2lo = erfi_ln2(T)
-    h = a * a
-    l = fma(a, a, -h)
-    k = round(h * T(1.4426950408889634))        # h/log(2)
-    r = fma(-k, ln2hi, h)
-    rlo = fma(-k, ln2lo, l)
-    r2 = r * r
-    eh, el = fast_two_sum(r, r2 / 2)
-    el += fma(r2 * r, @inline(evalpoly(r, erfi_expm1_poly(T))), fma(r, r, -r2) / 2)
-    el += fma(eh + el, rlo, rlo)                 # exp(r + rlo) = exp(r)·(1 + rlo)
-    return k, eh, el
-end
-erfi_ln2(::Type{Float32}) = erfc_ln2(Float32)
-erfi_expm1_poly(::Type{Float32}) = erfc_expm1_poly(Float32)
 
 # dawson(a) = q + r for 0.75 ≤ a < ∞, with |r| ≤ ulp(q). Each piece is an exactly
 # representable constant plus a correction that is small next to it:
@@ -263,11 +238,6 @@ dawson_tail(::Type{Float64}) =
      29.529307225370776, 162.83795253098316, 995.3859605021536, 14021.741551668281,
      -368545.7387484372, 2.2573198134527594e7, -7.56364987893608e8, 1.7611092813276295e10,
      -2.4000142297086874e11, 1.5363929888789373e12)
-erfi_ln2(::Type{Float64}) = (0.6931471805599453, 2.3190468138462996e-17)
-erfi_expm1_poly(::Type{Float64}) =
-    (0.16666666666666677, 0.04166666666666657, 0.00833333333332126, 0.0013888888888947024,
-     0.00019841269887560064, 2.4801587191989627e-5, 2.7557242365786675e-6,
-     2.755738975482919e-7, 2.510979719704939e-8, 2.087894820065201e-9)
 
 # Float32
 dawson_2_3(::Type{Float32}) = (0.6666667f0, -1.9868216f-8)

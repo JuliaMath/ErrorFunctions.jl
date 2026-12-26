@@ -32,7 +32,7 @@ end
 # logerfcx'(x) = 2x - 2/(√π·erfcx(x)) cancels for large x > 0, where erfcx'(x)/erfcx(x) is
 # used instead
 function _logerfcx_deriv(x::Real, Ω)
-    x < zero(x) && return 2 * (x - exp(-Ω) * invsqrtπ)
+    x < zero(x) && return 2 * muladd(-exp(-Ω), invsqrtπ, x)
     E = erfcx(x)
     return _erfcx_deriv(float(x), E) / E
 end
