@@ -200,6 +200,24 @@ end
     end
 end
 
+# Around the points where the method changes, x² = p/12 for erfc and erfcx and
+# x² = 0.8p + 16 for dawson, and for larger x
+@testset "BigFloat large arguments at $p bits" for p in (11, 53, 256, 1000)
+    mpfr_erfc = ErrorFunctions._mpfr_erfc
+    rng = Xoshiro(20261227)
+    setprecision(BigFloat, p) do
+        for c in (0.08, 0.09, 0.2, 0.5, 0.75, 0.9, 1.1, 2, 10), _ in 1:10
+            x = BigFloat(sqrt((c + 0.1rand(rng)) * p + 16 * (c > 0.7)))
+            @test erfc(x) == mpfr_erfc(x)
+            refx, refd = setprecision(BigFloat, p + 100) do
+                exp(x^2) * mpfr_erfc(x), exp(-x^2) * ErrorFunctions._bigfloat_expsq_integral(x)
+            end
+            @test abs(erfcx(x) - refx) <= 0.501 * eps(BigFloat(refx))
+            @test abs(dawson(x) - refd) <= 0.501 * eps(BigFloat(refd))
+        end
+    end
+end
+
 @testset "BigFloat rounding modes" begin
     x = big"9.3"
     for f in (erf, erfc)

@@ -31,8 +31,8 @@ to ±1 (`erfinv`) and to 0 and 2 (`erfcinv`), subnormal ones included, and 4·10
 the ranges where their largest errors occur. `Float16` arguments are computed in
 `Float32` and rounded.
 
-For `BigFloat`, `erf` and `erfc` call [MPFR](https://www.mpfr.org/), which rounds
-correctly. `erfinv` and `erfcinv` were within 0.5 ulp in checks at 24 to 1000 bits of
+For `BigFloat`, `erf` and `erfc` round correctly. They call
+[MPFR](https://www.mpfr.org/), except `erfc` for large ``x``. `erfinv` and `erfcinv` were within 0.5 ulp in checks at 24 to 1000 bits of
 precision.
 
 ## Complex arguments

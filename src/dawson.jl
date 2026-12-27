@@ -56,8 +56,7 @@ See also: [`erfi(x)`](@ref erfi).
   intervals up to ``|x| = 6``, and a polynomial in ``1/x^2`` beyond. Each is written as an
   exactly representable constant plus a correction that is small next to it.
 - `BigFloat`: ``e^{-x^2}`` times the power series of ``\int_0^x \exp(t^2) \, \mathrm{d}t``,
-  with guard bits, or the asymptotic series
-  ``\operatorname{dawson}(x) \sim \frac{1}{2x} \sum_{k \ge 0} \frac{(2k-1)!!}{(2x^2)^k}``
+  with guard bits, or the truncated continued fraction of [`erfcx`](@ref erfcx) at ``ix``
   for large ``x``.
 - `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
   `ComplexF16` is computed in `ComplexF32`.

@@ -26,7 +26,8 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
   ``e^{-x^2} (1 + v) / (x \sqrt{\pi})``, where ``v`` is a polynomial in ``1/x^2`` and the
   other factors are carried in extra precision. This is the approach of
   [CORE-MATH](https://core-math.gitlabpages.inria.fr/), simplified.
-- `BigFloat`: [MPFR](https://www.mpfr.org/).
+- `BigFloat`: [MPFR](https://www.mpfr.org/), or ``e^{-x^2}`` times a continued fraction
+  ([DLMF 8.9.2](https://dlmf.nist.gov/8.9.2)) for large ``x``, where it is faster.
 - `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
   `ComplexF16` is computed in `ComplexF32`.
 """
