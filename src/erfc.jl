@@ -1,15 +1,3 @@
-# The Float64 `_erfc_tail` translates part of `erfc` from OpenLibm (src/s_erf.c), which
-# derives from FDLIBM and carries this notice:
-#
-# ====================================================
-# Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-#
-# Developed at SunPro, a Sun Microsystems, Inc. business.
-# Permission to use, copy, modify, and distribute this
-# software is freely granted, provided that this notice
-# is preserved.
-# ====================================================
-
 @doc raw"""
     erfc(x)
 
@@ -34,12 +22,10 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
 ## Implementation
 - `Float16`: computed in `Float32`.
 - `Float32`, `Float64`: for ``|x|`` up to 4 or 6, a table with spacing 1/64 and a polynomial
-  in the distance to the nearest table point. For larger ``x``:
-  - `Float32`: ``\operatorname{erfc}(x) = e^{-x^2} (1 + p) / (1 + 2x)``, where
-    ``p = (1 + 2x)\operatorname{erfcx}(x) - 1`` is a polynomial fit, with intermediates
-    carried in extra precision.
-  - `Float64`: a translation of `erfc` from
-    [OpenLibm](https://github.com/JuliaMath/openlibm), which derives from FDLIBM.
+  in the distance to the nearest table point. For larger ``x``,
+  ``e^{-x^2} (1 + v) / (x \sqrt{\pi})``, where ``v`` is a polynomial in ``1/x^2`` and the
+  other factors are carried in extra precision. This is the approach of
+  [CORE-MATH](https://core-math.gitlabpages.inria.fr/), simplified.
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
 - `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
   `ComplexF16` is computed in `ComplexF32`.
@@ -47,9 +33,8 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
 erfc(x::Number) = _erfc(float(x))
 
 # See src/erf.jl for the method used for |x| < xmax. There is one case for all such x because
-# mispredicted branches would cost more than the arithmetic. Highest measured errors there
-# are 0.92 ulp (Float64, x = 5.757691) and 0.76 ulp (Float32, x = -0.24168663). Above xmax they
-# are 2.67 ulp (Float64, x = 17.345527) and 0.83 ulp (Float32, x = 9.198889).
+# mispredicted branches would cost more than the arithmetic. Highest measured errors are
+# 0.92 ulp (Float64, x = 5.757691) and 0.76 ulp (Float32, x = 9.21013).
 function _erfc(x::T) where {T<:Union{Float32,Float64}}
     a = abs(x)
     if a < erf_xmax(T)
@@ -90,74 +75,46 @@ end
     return fma(w, S, -cl)
 end
 
-# FDLIBM method for 1/0.35 ≤ x < 28, used from x = 6:
-#     erfc(x) = exp(-x² - 0.5625 + R(1/x²)/S(1/x²)) / x.
-# To keep the rounding error of x² out of the exponential, x is split as z + (x - z), where z
-# has a short enough significand that z² is exact, and
-#     exp(-x² + c) = exp(-z² - 0.5625)·exp((z-x)(z+x) + c).
-function _erfc_tail(x::Float64)
-    x < 28 || return 0.0
-    s = 1.0 / (x * x)
-    rb = (-9.86494292470009928597e-03, -7.99283237680523006574e-01,
-          -1.77579549177547519889e+01, -1.60636384855821916062e+02,
-          -6.37566443368389627722e+02, -1.02509513161107724954e+03,
-          -4.83519191608651397019e+02)
-    R = @inline(evalpoly(s, rb))
-    sb = (1.0, 3.03380607434824582924e+01, 3.25792512996573918826e+02,
-          1.53672958608443695994e+03, 3.19985821950859553908e+03,
-          2.55305040643316442583e+03, 4.74528541206955367215e+02,
-          -2.24409524465858183362e+01)
-    S = @inline(evalpoly(s, sb))
-    z = reinterpret(Float64, reinterpret(UInt64, x) & 0xffffffff00000000)
-    return exp(-z * z - 0.5625) * exp((z - x) * (z + x) + R / S) / x
+# erfc(x) = exp(-x²)·(1 + v)/(x√π) for x ≥ xmax, with v = s·G(s), s = 1/x². G is a polynomial
+# from gen/erfc.jl. |v| < 0.03, so v is not needed in extra precision. exp(-x²), from
+# `_exp_parts` with x² = h + l exactly, and 1/(x√π) are carried as sums of two floats.
+# This is the approach of `erfc_asympt_fast` in CORE-MATH's erfc.c (MIT license), which uses
+# exp(-x²)·p(1/x) with p odd, in double-double arithmetic for correct rounding.
+function _erfc_tail(x::T) where {T<:Union{Float32,Float64}}
+    x < erfc_xzero(T) || return zero(T)
+    h, l = two_prod(x, x)
+    k, eh, el = _exp_parts(-h, -l)           # exp(-x²) = 2^k·(1 + eh + el)
+    ix = 1 / x
+    s = ix * ix
+    v = s * erfc_tail_poly(s)
+    wl = fma(eh + el, v, v) + el             # (1 + eh + el)(1 + v) = 1 + eh + wl
+    ch, cl = erfc_invsqrtpi(T)
+    ih = ch * ix
+    il = (fma(-ih, x, ch) + cl) * ix         # 1/(x√π) = ih + il
+    # y = (1 + eh + wl)·(ih + il)
+    m, ml = two_prod(ih, eh)
+    y, t = fast_two_sum(ih, m)               # |eh| < 1
+    return _mul_pow2(y + (t + (ml + fma(ih, wl, il * (1 + eh)))), k)
 end
 
-# Float32 erfc(a) for 1/2 ≤ a < 10.06, used from a = 4:
-#
-#   erfc(a) = exp(-a²)·(1 + p)/(1 + 2a),   p = (1 + 2a)·erfcx(a) - 1 ∈ [0.13, 0.29],
-#
-# with p a polynomial in q = (a - 5/2)/(a + 5/2), and exp(-a²) from `_exp_parts` with
-# a² = h + l exactly. gen/erfc.jl generates the coefficients.
-# Each of e = exp(r + rlo) - 1, p, (1 + e)(1 + p) - 1 and 1/(1 + 2a) is carried as an
-# unevaluated sum of two floats, using `fma` for exact products and `two_sum` for exact
-# sums. Apart from the final addition, rounding errors enter only through terms that are
-# small compared with the result.
-# p = p0 + q·P(q); p0 as a sum of two floats
-erfc_p0(::Type{Float32}) = (0.2648382f0, -5.7094813f-9)
-erfc_p_poly(::Type{Float32}) =
-    (-0.12235677f0, -0.099024385f0, 0.15763031f0, -0.10297039f0, 0.03275556f0,
-     0.0009571584f0, -0.004349045f0, 0.00041324034f0, 0.00053567457f0)
+# erfc(x) rounds to 0 for x ≥ xzero
+erfc_xzero(::Type{Float64}) = 28.0
+erfc_xzero(::Type{Float32}) = 10.06f0
+erfc_invsqrtpi(::Type{Float64}) = (0.5641895835477563, 7.66772980658294e-18)
+erfc_invsqrtpi(::Type{Float32}) = (0.5641896f0, -2.9317691f-8)
 
-function _erfc_tail(a::T) where {T}
-    a < T(10.06) || return zero(T)              # erfc(10.06) < nextfloat(0f0)/2
-    # exp(-a²) = 2^k·(1 + eh + el)
-    h, l = two_prod(a, a)
-    k, eh, el = _exp_parts(-h, -l)
-    # q = (a - K)/(a + K), corrected for the rounding of numerator, denominator and quotient
-    K = T(2.5)
-    nh, nl = two_sum(a, -K)
-    dh, dl = two_sum(a, K)
-    idh = 1 / dh
-    q = nh * idh
-    q = fma(fma(-q, dh, nh) + muladd(-q, dl, nl), idh, q)
-    # p = ph + pt
-    p0h, p0l = erfc_p0(T)
-    ph, pt = fast_two_sum(p0h, fma(q, @inline(evalpoly(q, erfc_p_poly(T))), p0l))
-    # (1 + e)(1 + p) = 1 + wh + wl
-    ep, epl = two_prod(eh, ph)
-    s1, t1 = two_sum(eh, ph)
-    s2, t2 = two_sum(s1, ep)
-    tail = (t1 + t2) + (epl + (fma(el, ph, el) + fma(eh, pt, pt)))
-    wh, wl = two_sum(s2, tail)
-    # 1/(1 + 2a) = ih + il
-    Dh, Dl = fast_two_sum(2a, one(T))           # 2a ≥ 1
-    ih = 1 / Dh
-    il = ih * muladd(-ih, Dl, fma(-ih, Dh, one(T)))
-    # y = (1 + wh + wl)·(ih + il)
-    m, ml = two_prod(ih, wh)
-    s, t = fast_two_sum(ih, m)                  # |wh| < 1
-    y = s + (t + (ml + fma(ih, wl, il * (1 + wh))))
-    return _mul_pow2(y, k)
+# G(s)
+@inline function erfc_tail_poly(s::Float64)
+    s2 = s * s
+    s4 = s2 * s2
+    lo = _estrin(s, s2, -0.4999999999999438, 0.7499999999199364, -1.8749999563770052,
+                 6.562487610766016)
+    mid = _estrin(s, s2, -29.529160833307458, 162.19811798793347, -1039.9824960619321,
+                  7178.290520934048)
+    hi = muladd(s, 162408.9969360486, -44201.526571015595)
+    return muladd(s4, muladd(s4, hi, mid), lo)
 end
+@inline erfc_tail_poly(s::Float32) =
+    _estrin(s, s * s, -0.49999774f0, 0.74957013f0, -1.8452458f0, 5.576038f0, -12.4469185f0)
 
 _erfc(x::Float16) = Float16(_erfc(Float32(x)))
