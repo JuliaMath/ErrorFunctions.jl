@@ -129,7 +129,7 @@ end
     return _exp_mul(r, rl, uv)
 end
 
-# For BigFloat, the guard bits of the callers cover those rounding errors
+# For BigFloat, the guard bits of the callers cover the rounding errors of -z²
 function _expmsq_mul(z::Complex{BigFloat}, v::Complex{BigFloat})
     x, y = reim(z)
     e = exp((y - x) * (y + x))

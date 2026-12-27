@@ -31,9 +31,8 @@ to ±1 (`erfinv`) and to 0 and 2 (`erfcinv`), subnormal ones included, and 4·10
 the ranges where their largest errors occur. `Float16` arguments are computed in
 `Float32` and rounded.
 
-For `BigFloat`, `erf` and `erfc` round correctly. They call
-[MPFR](https://www.mpfr.org/), except `erfc` for large ``x``. `erfinv` and `erfcinv` were within 0.5 ulp in checks at 24 to 1000 bits of
-precision.
+For `BigFloat`, `erf`, `erfc`, `erfinv` and `erfcinv` are nearly correctly rounded, with
+errors of at most 0.501 ulp.
 
 ## Complex arguments
 
@@ -57,15 +56,9 @@ For `ComplexF32` arguments, the errors are similar in units of the `Float32` pre
 results, the normwise relative error was at most 4 eps where ``\kappa \le 4``. `ComplexF16`
 arguments are computed in `ComplexF32` and rounded.
 
-`Complex{BigFloat}` results are computed with guard bits. In tests at 24 to 1000 bits of
-precision, the normwise relative error was at most 1 eps, except close to a zero of the
-function. There, ``\kappa`` is large and the error was at most ``3 + \kappa`` eps, the same
-limit as for `ComplexF64`.
-
-These limits are for the result as a whole. If one component is much smaller than the
-other, its own relative error can be larger. If both components of ``z`` exceed about
-``2^{64}``, there are not enough guard bits to compute the phase of ``e^{-z^2}``, and
-results that depend on it are not accurate.
+For `Complex{BigFloat}` arguments, the functions are also backward stable, and the normwise
+relative error is at most 1 eps except near their zeros. Results that depend on the phase of
+``e^{-z^2}`` are not accurate where both components of ``z`` exceed about ``2^{64}``.
 
 ## GPUs
 

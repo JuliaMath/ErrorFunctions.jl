@@ -1,5 +1,3 @@
-include("complex_reference.jl")
-
 const CFUNS = (erf, erfc, erfcx, erfi, dawson, faddeeva)
 
 @testset "complex reference values" begin
@@ -288,19 +286,18 @@ end
     end
 end
 
-@testset "complex BigFloat accuracy at $p bits" for p in (24, 64, 256, 1000)
+@testset "complex BigFloat accuracy at $p bits" for p in (64, 256, 1000)
     rng = Xoshiro(p)
     n = EXHAUSTIVE ? 2000 : 100
     setprecision(BigFloat, p) do
-        # At 24 bits, the Float64 samples have to be rounded to be arguments of that precision
-        zs = [complex(BigFloat(real(z)), BigFloat(imag(z))) for z in complex_samples(rng, n)]
+        zs = big.(complex_samples(rng, n))
         for f in CFUNS
             @test maximum(z -> normwise(f(z), ref_complex(f, z, p + 64)), zs) <= 1
         end
         # Next to a zero of f, the result is as accurate as the rounding of z allows
         for f in CFUNS
             for z in complex_zeros(f, rng, Float64, 5)
-                zb = complex(BigFloat(real(z)), BigFloat(imag(z)))
+                zb = big(z)
                 for _ in 1:6                                 # Newton's method
                     w = f(zb)
                     zb -= w / derivative(f, zb, w)

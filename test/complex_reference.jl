@@ -26,6 +26,10 @@ function erf_series(z::Complex{BigFloat})
     return 2 / sqrt(BigFloat(π)) * s
 end
 
+# For real x, without cancellation as all terms have the same sign
+erfi_series(x::BigFloat) = imag(erf_series(im * x))
+dawson_series(x::BigFloat) = sqrt(BigFloat(π)) / 2 * exp(-x^2) * erfi_series(x)
+
 function w_asymptotic(z::Complex{BigFloat})
     v = 1 / (2 * z * z)
     t = s = one(z)

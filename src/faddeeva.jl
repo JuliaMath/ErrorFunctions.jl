@@ -103,7 +103,7 @@ end
 
 # For z = x + iy with x ≥ 0, y ≥ 0 and z ≠ 0, return R, Q, Q - 1 and whether Q ≠ 0, where
 #   w(z) = R + exp(-z²)·Q.
-# R is the trapezoidal or midpoint rule with step h = 1/2 for the integral
+# R is the trapezoidal or midpoint rule with step h (1/2 up to Float64) for the integral
 #   w(z) = (2iz/π)∫₀^∞ exp(-t²)/(z² - t²) dt,
 # whichever has its nodes farther from x. The second term is the residue at the pole t = z,
 # with Q = 1 - i·cot(πz/h) or 1 + i·tan(πz/h) respectively. It does not belong in the
@@ -126,11 +126,11 @@ function _w_parts(x::BigFloat, y::BigFloat)
     z = Complex(x, y)
     z2 = z^2
     zQ, mQ = zero(z), -one(z)
-    if abs2(z) > P + 16                                     # w(z) = erfcx(-iz)
+    if abs2(z) > P + 16                                     # asymptotic series
         R = im * ((1 + _double_factorial_series(1 / (2z2))) / (sqrt(big(π)) * z))
         return R, zQ, mQ, false
     end
-    c = ceil(Int, sqrt(P * log(2)) / π)     # 1/h, with eps(step) ~ exp(-(π/h)²) ≤ 2^-P
+    c = ceil(Int, sqrt(P * log(2)) / π)     # 1/h, for an error of about exp(-(π/h)²) ≤ 2^-P
     f = x * c - round(x * c)                                # x/h modulo 1
     mid = abs(f) <= 0.25
     h = 1 / big(c)

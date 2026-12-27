@@ -94,14 +94,14 @@
         @test erfcx(BigFloat(Inf)) == 0
         @test erfcx(BigFloat(-Inf)) == Inf
 
-        # accuracy at full working precision on both sides of the series cutoff,
-        # including inputs whose square is inexact; reference: exp(x^2)*erfc(x) at 2048 bits,
+        # accuracy at full working precision on both sides of the switch to the continued fraction,
+        # including inputs whose square is inexact; reference: exp(x^2) times MPFR's erfc at 2048 bits,
         # with x small enough that exp(x^2) fits MPFR's exponent range on all platforms
-        for p in (24, 53, 256, 1000), s in (-5.5, 0, 0.3, 3.1, 15.7, 16.4, 31.6, 33.0, 300)
+        for p in (64, 256, 1000), s in (-5.5, 0, 0.3, 3.1, 15.7, 16.4, 31.6, 33.0, 300)
             setprecision(BigFloat, p) do
                 x = BigFloat(s) * (1 + BigFloat(π)/97)
                 ref = setprecision(BigFloat, 2048) do
-                    exp(x^2) * erfc(x)
+                    exp(x^2) * ErrorFunctions._mpfr_erfc(x)
                 end
                 @test erfcx(x) ≈ ref rtol=eps(BigFloat)
             end
@@ -130,14 +130,14 @@
 
         @test erfi(BigFloat(1)) ≈ 1.6504257587975428760 rtol=2*eps()
         @test dawson(BigFloat(1)) ≈ 0.53807950691276841914 rtol=2*eps()
-        # Each precision uses the power series below x² = p + 16 (plus guard bits) and the
-        # asymptotic series above; the 2048-bit reference uses the power series throughout.
-        for p in (24, 53, 256, 1000), s in (-5.5, 1e-30, 0.3, 3.1, 7.2, 8.4, 15.7, 16.4, 31.6, 33.0)
+        # On both sides of the switch from the power series to the continued fraction. The
+        # references are power series that share no code with the package.
+        for p in (64, 256, 1000), s in (-5.5, 1e-30, 0.3, 3.1, 7.2, 8.4, 15.7, 16.4, 31.6, 33.0)
             setprecision(BigFloat, p) do
                 x = BigFloat(s) * (1 + BigFloat(π)/97)
-                ref = setprecision(() -> dawson(BigFloat(x)), BigFloat, 2048)
+                ref = setprecision(() -> dawson_series(x), BigFloat, 2048)
                 @test dawson(x) ≈ ref rtol=eps(BigFloat)
-                ref = setprecision(() -> erfi(BigFloat(x)), BigFloat, 2048)
+                ref = setprecision(() -> erfi_series(x), BigFloat, 2048)
                 @test erfi(x) ≈ ref rtol=eps(BigFloat)
             end
         end

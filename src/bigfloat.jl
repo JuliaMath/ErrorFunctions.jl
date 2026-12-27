@@ -1,4 +1,4 @@
-# f(z) for z ≠ 0, with guard bits as the relative error of exp(±z²) is about |z|² eps
+# f(z) for z ≠ 0. Guard bits cover the relative error of exp(±z²), about |z|² eps.
 function _bigfloat_eval(f::F, z::Union{BigFloat,Complex{BigFloat}}) where {F}
     p = precision(BigFloat)
     return _bigfloat_round(setprecision(() -> f(z), BigFloat, p + _guard_bits(z)), p)
@@ -12,25 +12,23 @@ _bigfloat_round(z::Complex, p) =
 function _bigfloat_expsq_integral(x)
     x2 = x * x
     iszero(x2) && return x
-    # The terms grow until n = r = |x²|. They are negligible once l = log2(rⁿ/n!) is below
-    # log2(eps·exp(r)), which is much cheaper to track than to compare BigFloats.
+    # Exit when the terms are shrinking (n ≥ r = |x²|) and below eps(exp(r)). Their size is
+    # tracked as logterm = log2(rⁿ/n!) in Float64 for speed.
     r = Float64(abs(x2))
-    log2r = exponent(abs(x2)) + log2(Float64(significand(abs(x2))))     # r may underflow
-    lmin = r * log2(ℯ) - precision(BigFloat)
-    n, l = 0, 0.0
+    logr = exponent(abs(x2)) + log2(Float64(significand(abs(x2))))     # r may underflow
+    logtol = r * log2(ℯ) - precision(BigFloat)
+    n, logterm = 0, 0.0
     s = t = x
-    while n < r || l > lmin
+    while n < r || logterm > logtol
         n += 1
         t *= x2 / n
         s += t / (2n + 1)
-        l += log2r - log2(n)
+        logterm += logr - log2(n)
     end
     return s
 end
 
-# Σₖ (2k-1)!!·vᵏ for k ≥ 1, the asymptotic series of -i·√π·z·w(z) - 1 for v = 1/(2z²)
-# (DLMF 7.12.1). Its smallest term is about exp(-|z|²), so it needs |z|² > p + 16 to reach
-# precision p.
+# Σₖ (2k-1)!!·vᵏ for k ≥ 1 (DLMF 7.12.1), an asymptotic series only usable for small v
 function _double_factorial_series(v)
     ϵ = eps(BigFloat)
     k = 1
@@ -43,32 +41,29 @@ function _double_factorial_series(v)
     return s
 end
 
-# The continued fraction b₀ - a₁/(b₁ - a₂/(b₂ - …)), bₖ = 2y + 4k + 1, aₖ = 2k(2k-1), which is
-# the even part of the one for Γ(1/2, y) (DLMF 8.9.2). It equals 2x/(√π·erfcx(x)) for y = x².
-# For y = -x² it diverges, but if stopped early it approximates -x/dawson(x), with a relative
-# error down to about exp(-x²).
+# Continued fraction for erfcx and dawson, the even part of DLMF 8.9.2 for a = 1/2:
+#   y > 0: 2√y/(√π·erfcx(√y))
+#   y < 0: -√-y/dawson(√-y), with a relative error of about exp(y) at best
 function _erfc_cfrac(y)
-    n = _erfc_cfrac_length(Float64(y), precision(BigFloat))
+    # Choose the number of steps n for a relative error of 2^-p. The error is about exp(-E),
+    # where the formula for E is from the WKB approximation of the Hermite functions.
+    p = precision(BigFloat)
+    yf = Float64(y)
+    x = sqrt(min(abs(yf), 1e300))                       # yf may overflow
+    n = 1
+    while true
+        s = sqrt(max(x^2 + copysign(4n, yf), 0.0))
+        E = 4n * (x / (x + s) + log((x + s) / (2 * sqrt(n))))
+        E > (p + 4) * log(2) && break
+        n += 1 + n >> 4
+    end
+    # b₀ - a₁/(b₁ - a₂/(b₂ - …)) with aₖ = 2k(2k-1), bₖ = 2y + 4k + 1, from the inside out
     y2 = 2y
     t = y2 + (4n + 1)
     for k in n:-1:1
-        t = (y2 + (4k - 3)) - (2k * (2k - 1)) / t
+        t = y2 + (4k - 3) - 2k * (2k - 1) / t
     end
     return t
-end
-
-# n for a relative error of 2^-p. The error after n steps is about exp(-E), with
-# E = m·(x/(x + s) + log((x + s)/√m)), m = 4n, s = √(y + m) or √(-y - m) (from the WKB
-# approximation of the Hermite functions).
-function _erfc_cfrac_length(y::Float64, p)
-    x = sqrt(min(abs(y), 1e300))                        # y may overflow
-    n = 1
-    while true
-        m = 4.0n
-        s = sqrt(max(x^2 + copysign(m, y), 0.0))
-        m * (x / (x + s) + log((x + s) / sqrt(m))) > (p + 4) * log(2) && return n
-        n += 1 + n >> 4
-    end
 end
 
 # Where `_erfc_cfrac(x^2)` is faster than MPFR's erfc, whose time grows with x at first
@@ -84,23 +79,10 @@ for (f, mpfrf) in ((:_erf, :mpfr_erf), (:_mpfr_erfc, :mpfr_erfc))
     end
 end
 
-# Correctly rounded, like MPFR
 function _erfc(x::BigFloat)
-    if isfinite(x) && _use_erfc_cfrac(x)
-        p = precision(BigFloat)
-        y = setprecision(() -> exp(-x^2) * _erfcx_cfrac(x), BigFloat, p + _guard_bits(x))
-        # The relative error is a few times 2^-(p+32). In rare cases that leaves the rounding
-        # undecided, and MPFR is used instead. This is also the case if y underflows.
-        _can_round(y, p + 26, p) && return _bigfloat_round(y, p)
-    end
-    return _mpfr_erfc(x)
+    isfinite(x) && _use_erfc_cfrac(x) || return _mpfr_erfc(x)
+    return _bigfloat_eval(x -> exp(-x^2) * _erfcx_cfrac(x), x)
 end
-
-# Whether y, with a relative error below 2^-err, determines the result rounded to p bits
-_can_round(y::BigFloat, err, p) =
-    ccall((:mpfr_can_round, Base.MPFR.libmpfr), Cint,
-          (Ref{BigFloat}, Clong, Cint, Cint, Clong),
-          y, err, Base.MPFR.MPFRRoundNearest, rounding_raw(BigFloat), p) != 0
 
 function _erfcx(x::BigFloat)
     isnan(x) && return BigFloat(NaN)
