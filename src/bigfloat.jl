@@ -47,7 +47,7 @@ for (f, mpfrf) in ((:_erf, :mpfr_erf), (:_erfc, :mpfr_erfc))
     @eval function $f(x::BigFloat)
         z = BigFloat()
         ccall(($(QuoteNode(mpfrf)), Base.MPFR.libmpfr), Int32,
-              (Ref{BigFloat}, Ref{BigFloat}, Int32), z, x, ROUNDING_MODE[])
+              (Ref{BigFloat}, Ref{BigFloat}, Int32), z, x, rounding_raw(BigFloat))
         return z
     end
 end

@@ -199,3 +199,14 @@ end
         @test all(y -> inverse_ulps(erfinv, big(y), erfinv(big(y))) <= 0.5, ys)
     end
 end
+
+@testset "BigFloat rounding modes" begin
+    x = big"9.3"
+    for f in (erf, erfc)
+        lo, near, hi = map((RoundDown, RoundNearest, RoundUp)) do r
+            setrounding(() -> f(x), BigFloat, r)
+        end
+        @test hi == nextfloat(lo)
+        @test near in (lo, hi)
+    end
+end
