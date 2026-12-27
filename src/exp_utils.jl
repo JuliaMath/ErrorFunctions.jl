@@ -1,4 +1,5 @@
-# Error-free transformations and exp(±x²) kernels shared by the real and complex methods.
+# Error-free transformations, polynomials and exp(±x²) kernels shared by the real and complex
+# methods.
 
 # s + t = a + b exactly
 @inline function two_sum(a, b)
@@ -18,6 +19,11 @@ end
     p = a * b
     return p, fma(a, b, -p)
 end
+
+# Polynomials in t of degree 2 to 4, given t2 = t²
+@inline _estrin(t, t2, a, b, c) = muladd(t2, c, muladd(t, b, a))
+@inline _estrin(t, t2, a, b, c, d) = muladd(t2, muladd(t, d, c), muladd(t, b, a))
+@inline _estrin(t, t2, a, b, c, d, e) = muladd(t2, _estrin(t, t2, c, d, e), muladd(t, b, a))
 
 pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
 pow2(::Type{Float64}, n::Integer) = reinterpret(Float64, (n % Int64 + Int64(1023)) << 52)

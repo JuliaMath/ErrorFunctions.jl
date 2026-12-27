@@ -11,6 +11,7 @@ export erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc, loger
 # translator (one of GPUCompiler's two SPIR-V backends) rejects.
 
 include("exp_utils.jl")
+include("bigfloat.jl")
 include("erf.jl")
 include("erfc.jl")
 include("erfcx.jl")
@@ -18,7 +19,6 @@ include("dawson.jl")
 include("faddeeva.jl")
 include("erfinv.jl")
 include("logerf.jl")
-include("bigfloat.jl")
 
 for f in (:erf, :erfc, :erfcx, :erfi, :dawson, :faddeeva, :erfinv, :erfcinv, :logerfc,
           :logerfcx)

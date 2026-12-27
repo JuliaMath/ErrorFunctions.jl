@@ -24,7 +24,10 @@ SOFTWARE.
 
 Parts of this package translate code from other projects, under their own terms:
 
-- src/erf.jl (Float64 `erf`): ARM optimized-routines, MIT OR Apache-2.0 WITH
-  LLVM-exception, https://github.com/ARM-software/optimized-routines
-- src/erfc.jl (Float32 and Float64 `erfc`): OpenLibm, derived from FDLIBM; the
-  Sun Microsystems notice is reproduced in that file.
+- src/erf.jl and src/erfc.jl (`erf`, and `erfc` for x < 6 in Float64 and x < 4 in Float32):
+  inspired by ARM optimized-routines but heavily modified,
+  MIT OR Apache-2.0 WITH LLVM-exception,
+  https://github.com/ARM-software/optimized-routines
+- src/erfc.jl (`erfc` for large x): follows the approach of CORE-MATH's erfc.c, Copyright (c)
+  2022-2023 Alexei Sibidanov, Paul Zimmermann, Tom Hubrecht and Claude-Pierre Jeannerod,
+  MIT, https://core-math.gitlabpages.inria.fr/
