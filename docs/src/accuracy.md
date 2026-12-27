@@ -16,6 +16,8 @@ Maximum error in ulp:
 | `erfcx` | 1.53 | 1.93 | 1.35 | 1.95 |
 | `erfi` | 0.85 | 0.85 | 0.72 | 0.74 |
 | `dawson` | 0.79 | 0.79 | 0.74 | 0.75 |
+| `logerfc` | 2.50 | 1.64 | 2.46 | 1.56 |
+| `logerfcx` | 4.36 | 1.59 | 3.87 | 1.59 |
 
 | | `Float32` | `Float64` |
 |---|---|---|
@@ -23,10 +25,11 @@ Maximum error in ulp:
 | `erfcinv` | 1.23 | 1.24 |
 
 `Float32` values are from all inputs. `Float64` values are the largest seen in more than
-10⁷ random samples per function, so the true maxima may be somewhat higher; the
-samples for the inverses include arguments close to ±1 (`erfinv`) and to 0 and 2
-(`erfcinv`), subnormal ones included, and 4·10⁶ more in the ranges where their largest
-errors occur. `Float16` arguments are computed in `Float32` and rounded.
+10⁷ random samples per function (8·10⁵ per sign for `logerfc` and `logerfcx`), so the
+true maxima may be somewhat higher; the samples for the inverses include arguments close
+to ±1 (`erfinv`) and to 0 and 2 (`erfcinv`), subnormal ones included, and 4·10⁶ more in
+the ranges where their largest errors occur. `Float16` arguments are computed in
+`Float32` and rounded.
 
 For `BigFloat`, `erf` and `erfc` call [MPFR](https://www.mpfr.org/), which rounds
 correctly. `erfinv` and `erfcinv` were within 0.5 ulp in checks at 24 to 1000 bits of

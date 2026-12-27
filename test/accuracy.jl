@@ -17,6 +17,8 @@ ref_erfc(x::Float64) = ccall((:erfc, libopenlibm), Float64, (Float64,), x)
 ref_erfcx(x::Float64) = ccall((:Faddeeva_erfcx_re, libopenspecfun), Float64, (Float64,), x)
 ref_erfi(x::Float64) = ccall((:Faddeeva_erfi_re, libopenspecfun), Float64, (Float64,), x)
 ref_dawson(x::Float64) = ccall((:Faddeeva_Dawson_re, libopenspecfun), Float64, (Float64,), x)
+ref_logerfc(x::Float64) = x < 0.5 ? log1p(-ref_erf(x)) : log(ref_erfcx(x)) - x^2
+ref_logerfcx(x::Float64) = x < 0.5 ? x^2 + log1p(-ref_erf(x)) : log(ref_erfcx(x))
 
 const EXHAUSTIVE = get(ENV, "ERRORFUNCTIONS_EXHAUSTIVE", "false") == "true"
 
@@ -58,7 +60,9 @@ end
                                  (erfc, ref_erfc, 0.85, 0.8),
                                  (erfcx, ref_erfcx, 1.55, 1.95),
                                  (erfi, ref_erfi, 0.85, 0.85),
-                                 (dawson, ref_dawson, 0.8, 0.8))
+                                 (dawson, ref_dawson, 0.8, 0.8),
+                                 (logerfc, ref_logerfc, 2.51, 1.65),
+                                 (logerfcx, ref_logerfcx, 4.4, 1.6))
         @testset "$f" begin
             mpos, xpos = scan(f, ref, pos...; step)
             mneg, xneg = scan(f, ref, neg...; step)
@@ -95,7 +99,8 @@ end
           [copysign(exp2(-60 * rand(rng)), randn(rng)) for _ in 1:n ÷ 5]]
     bigref(f) = x -> setprecision(() -> f(big(x)), BigFloat, 160)
     for (f, bpos, bneg) in ((erf, 1.0, 1.0), (erfc, 2.7, 1.0), (erfcx, 1.5, 2.0),
-                            (erfi, 0.85, 0.85), (dawson, 0.8, 0.8))
+                            (erfi, 0.85, 0.85), (dawson, 0.8, 0.8),
+                            (logerfc, 2.7, 1.8), (logerfcx, 4.2, 1.8))
         @testset "$f" begin
             fref = bigref(f)
             @test maximum(x -> ulps(f(x), fref(x)), filter(>=(0), xs)) <= bpos
