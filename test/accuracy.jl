@@ -57,7 +57,7 @@ end
     pos = (0x00000000, 0x7f800000)    # +0.0 through +Inf
     neg = (0x80000000, 0xff800000)    # -0.0 through -Inf
     for (f, ref, bpos, bneg) in ((erf, ref_erf, 0.75, 0.75),
-                                 (erfc, ref_erfc, 0.85, 0.8),
+                                 (erfc, ref_erfc, 0.85, 0.76),
                                  (erfcx, ref_erfcx, 1.55, 1.95),
                                  (erfi, ref_erfi, 0.85, 0.85),
                                  (dawson, ref_dawson, 0.8, 0.8),
@@ -98,7 +98,7 @@ end
     xs = [[30 * (2rand(rng) - 1) for _ in 1:n];
           [copysign(exp2(-60 * rand(rng)), randn(rng)) for _ in 1:n ÷ 5]]
     bigref(f) = x -> setprecision(() -> f(big(x)), BigFloat, 160)
-    for (f, bpos, bneg) in ((erf, 0.85, 0.85), (erfc, 2.7, 1.0), (erfcx, 1.5, 2.0),
+    for (f, bpos, bneg) in ((erf, 0.85, 0.85), (erfc, 2.7, 0.8), (erfcx, 1.5, 2.0),
                             (erfi, 0.85, 0.85), (dawson, 0.8, 0.8),
                             (logerfc, 2.7, 1.8), (logerfcx, 4.2, 1.8))
         @testset "$f" begin

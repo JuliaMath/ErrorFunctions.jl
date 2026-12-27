@@ -1,6 +1,5 @@
-# The Float64 method of `_erfc`, and the |x| < 1/2 branch of the Float32 method, translate
-# `erfc` and `erfcf` from OpenLibm (src/s_erf.c and src/s_erff.c), which derive from FDLIBM
-# and carry this notice:
+# The Float64 `_erfc_tail` translates part of `erfc` from OpenLibm (src/s_erf.c), which
+# derives from FDLIBM and carries this notice:
 #
 # ====================================================
 # Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
@@ -10,19 +9,6 @@
 # software is freely granted, provided that this notice
 # is preserved.
 # ====================================================
-#
-# The Float32 version was converted from the Float64 one by Ian Lance Taylor,
-# Cygnus Support.
-#
-# FDLIBM method, for x ≥ 0 (erfc(-x) = 2 - erfc(x)):
-#   |x| < 0.84375:      erfc(x) = 1 - x - x·R(x²), with R rational
-#   0.84375 ≤ |x| < 1.25: erfc(x) = (1 - c) - P(s)/Q(s), s = |x| - 1, c ≈ erf(1)
-#   1.25 ≤ |x| < 28:
-#       erfc(x) = exp(-x² - 0.5625 + R(1/x²)/S(1/x²)) / x,
-#       with R/S fitted separately below and above 1/0.35. To keep the rounding error of
-#       x² out of the exponential, x is split as z + (x - z), where z has a short enough
-#       significand that z² is exact, and exp(-x² + c) = exp(-z² - 0.5625)·exp((z-x)(z+x) + c).
-#   larger |x|: erfc(x) underflows to 0 (x > 0) or rounds to 2 (x < 0).
 
 @doc raw"""
     erfc(x)
@@ -47,113 +33,86 @@ See also: [`erf(x)`](@ref erf), [`erfcx(x)`](@ref erfcx).
 
 ## Implementation
 - `Float16`: computed in `Float32`.
-- `Float32`: for ``|x| < 1/2``, a translation of `erfcf` from
-  [OpenLibm](https://github.com/JuliaMath/openlibm), which derives from FDLIBM. Otherwise
-  ``\operatorname{erfc}(|x|) = e^{-x^2} (1 + p) / (1 + 2|x|)``, where
-  ``p = (1 + 2|x|)\operatorname{erfcx}(|x|) - 1`` is a polynomial fit, with intermediates
-  carried in extra precision.
-- `Float64`: a translation of `erfc` from OpenLibm.
+- `Float32`, `Float64`: for ``|x|`` up to 4 or 6, a table with spacing 1/64 and a polynomial
+  in the distance to the nearest table point. For larger ``x``:
+  - `Float32`: ``\operatorname{erfc}(x) = e^{-x^2} (1 + p) / (1 + 2x)``, where
+    ``p = (1 + 2x)\operatorname{erfcx}(x) - 1`` is a polynomial fit, with intermediates
+    carried in extra precision.
+  - `Float64`: a translation of `erfc` from
+    [OpenLibm](https://github.com/JuliaMath/openlibm), which derives from FDLIBM.
 - `BigFloat`: [MPFR](https://www.mpfr.org/).
 - `Complex`: power series near the origin, otherwise as for [`faddeeva`](@ref);
   `ComplexF16` is computed in `ComplexF32`.
 """
 erfc(x::Number) = _erfc(float(x))
 
-# FDLIBM coefficients, shared with the Float64 `_erf`.
-# erf(x) = x + x·R(x²) for |x| < 0.84375, R = num/den
-erf_small_num(::Type{Float64}) =
-    (1.28379167095512558561e-01, -3.25042107247001499370e-01, -2.84817495755985104766e-02,
-     -5.77027029648944159157e-03, -2.37630166566501626084e-05)
-erf_small_den(::Type{Float64}) =
-    (1.0, 3.97917223959155352819e-01, 6.50222499887672944485e-02,
-     5.08130628187576562776e-03, 1.32494738004321644526e-04, -3.96022827877536812320e-06)
-# erf(1 + s) = erx + P(s)/Q(s) for 0.84375 ≤ 1 + s < 1.25, erx = erf(1) rounded to 24 bits
-erf_erx(::Type{Float64}) = 8.45062911510467529297e-01
-erf_mid_num(::Type{Float64}) =
-    (-2.36211856075265944077e-03, 4.14856118683748331666e-01, -3.72207876035701323847e-01,
-     3.18346619901161753674e-01, -1.10894694282396677476e-01, 3.54783043256182359371e-02,
-     -2.16637559486879084300e-03)
-erf_mid_den(::Type{Float64}) =
-    (1.0, 1.06420880400844228286e-01, 5.40397917702171048937e-01,
-     7.18286544141962662868e-02, 1.26171219808761642112e-01, 1.36370839120290507362e-02,
-     1.19844998467991074170e-02)
-
-function _erfc(x::Float64)
-    isnan(x) && return x
-    hx = (reinterpret(Int64, x) >> 32) % Int32   # high word, with sign
-    ix = hx & Int32(0x7fffffff)
-    ix >= Int32(0x7ff00000) && return hx > 0 ? 0.0 : 2.0
-
-    if ix < Int32(0x3feb0000)                    # |x| < 0.84375
-        ix < Int32(0x3c700000) && return 1.0 - x # |x| < 2^-56
-        z = x * x
-        y = @inline(evalpoly(z, erf_small_num(Float64))) /
-            @inline(evalpoly(z, erf_small_den(Float64)))
-        if hx < Int32(0x3fd00000)                # x < 1/4, including all negative x
-            return 1.0 - muladd(x, y, x)
-        else
-            return 0.5 - muladd(x, y, x - 0.5)
-        end
-    end
-    if ix < Int32(0x3ff40000)                    # 0.84375 <= |x| < 1.25
-        s = abs(x) - 1.0
-        P = @inline(evalpoly(s, erf_mid_num(Float64)))
-        Q = @inline(evalpoly(s, erf_mid_den(Float64)))
-        erx = erf_erx(Float64)
-        return hx >= 0 ? (1.0 - erx) - P / Q : 1.0 + (erx + P / Q)
-    end
-    if ix < Int32(0x403c0000)                    # |x| < 28
-        a = abs(x)
-        s = 1.0 / (a * a)
-        if ix < Int32(0x4006db6d)                # |x| < 1/0.35
-            ra = (-9.86494403484714822705e-03, -6.93858572707181764372e-01,
-                  -1.05586262253232909814e+01, -6.23753324503260060396e+01,
-                  -1.62396669462573470355e+02, -1.84605092906711035994e+02,
-                  -8.12874355063065934246e+01, -9.81432934416914548592e+00)
-            R = @inline(evalpoly(s, ra))
-            sa = (1.0, 1.96512716674392571292e+01, 1.37657754143519042600e+02,
-                  4.34565877475229228821e+02, 6.45387271733267880336e+02,
-                  4.29008140027567833386e+02, 1.08635005541779435134e+02,
-                  6.57024977031928170135e+00, -6.04244152148580987438e-02)
-            S = @inline(evalpoly(s, sa))
-        else
-            hx < 0 && ix >= Int32(0x40180000) && return 2.0   # x <= -6
-            rb = (-9.86494292470009928597e-03, -7.99283237680523006574e-01,
-                  -1.77579549177547519889e+01, -1.60636384855821916062e+02,
-                  -6.37566443368389627722e+02, -1.02509513161107724954e+03,
-                  -4.83519191608651397019e+02)
-            R = @inline(evalpoly(s, rb))
-            sb = (1.0, 3.03380607434824582924e+01, 3.25792512996573918826e+02,
-                  1.53672958608443695994e+03, 3.19985821950859553908e+03,
-                  2.55305040643316442583e+03, 4.74528541206955367215e+02,
-                  -2.24409524465858183362e+01)
-            S = @inline(evalpoly(s, sb))
-        end
-        z = reinterpret(Float64, reinterpret(UInt64, a) & 0xffffffff00000000)
-        r = exp(-z * z - 0.5625) * exp((z - a) * (z + a) + R / S)
-        return hx > 0 ? r / a : 2.0 - r / a
-    end
-    return hx > 0 ? 0.0 : 2.0
-end
-
-function _erfc(x::Float32)
+# See src/erf.jl for the method used for |x| < xmax. There is one case for all such x because
+# mispredicted branches would cost more than the arithmetic. Highest measured errors there
+# are 0.92 ulp (Float64, x = 5.757691) and 0.76 ulp (Float32, x = -0.24168663). Above xmax they
+# are 2.67 ulp (Float64, x = 17.345527) and 0.83 ulp (Float32, x = 9.198889).
+function _erfc(x::T) where {T<:Union{Float32,Float64}}
     a = abs(x)
-    if a < 0.5f0
-        a < Float32(0x1p-24) && return 1f0 - x
-        z = x * x
-        r = @inline(evalpoly(z, (1.28379166f-1, -3.36030394f-1, -1.86260219f-3)))
-        s = @inline(evalpoly(z, (1f0, 3.12324286f-1, 2.16070302f-2, -1.98859419f-3)))
-        y = r / s
-        return x < 0.25f0 ? 1f0 - muladd(x, y, x) : 0.5f0 - muladd(x, y, x - 0.5f0)
-    elseif a < 10.06f0                           # erfc(10.06) < nextfloat(0f0)/2
-        y = _erfc_mid(a)
-        return x > 0 ? y : 2f0 - y
+    if a < erf_xmax(T)
+        c, cl, S, r, d = erf_reduce(a)
+        y = c - erfc_step(cl, S, r, d)
+        return ifelse(x < 0, 2 - y, y)
+    elseif isnan(x)
+        return x
+    elseif x < 0
+        return T(2)
+    else
+        return _erfc_tail(x)
     end
-    isnan(x) && return x
-    return x > 0 ? 0f0 : 2f0
 end
 
-# Float32 erfc(a) for 1/2 ≤ a < 10.06:
+# s - cl, for erfc. See `erf_step` for the difference between the types.
+@inline function erfc_step(cl, S::Float64, r, d)
+    t, u = r * d, d * d
+    t2 = t * t
+    p0 = muladd(t2 * t2,
+                _estrin(t, t2, -0.04444433540478213, 0.01269829986450119,
+                        -0.0031638450433345688, 0.000602032887765556),
+                _estrin(t, t2, -1.0, 0.6666666666658694, -0.3333333333992541,
+                        0.13333333388060925))
+    p1 = muladd(t2 * t2, muladd(t, 0.030630118020330204, -0.09525706651693223),
+                _estrin(t, t2, -0.3333333333240156, 0.5000000026212172, -0.3999999690835454,
+                        0.2222196178970492))
+    p2 = _estrin(t, t2, 0.09999955554507683, -0.1667167784585081, 0.14267094695163005)
+    p = muladd(u, muladd(u, -0.019245193042822906, p2), p1)
+    q = S * d
+    return muladd(q * t, p0, muladd(q * u, p, q - cl))
+end
+@inline function erfc_step(cl, S::Float32, r, d)
+    t, u = r * d, d * d
+    p0 = _estrin(t, t * t, -1f0, 0.66679525f0, -0.3320956f0)
+    p1 = muladd(t, 0.48018405f0, -0.3339416f0)
+    w = muladd(d * t, p0, muladd(d * u, p1, d))
+    return fma(w, S, -cl)
+end
+
+# FDLIBM method for 1/0.35 ≤ x < 28, used from x = 6:
+#     erfc(x) = exp(-x² - 0.5625 + R(1/x²)/S(1/x²)) / x.
+# To keep the rounding error of x² out of the exponential, x is split as z + (x - z), where z
+# has a short enough significand that z² is exact, and
+#     exp(-x² + c) = exp(-z² - 0.5625)·exp((z-x)(z+x) + c).
+function _erfc_tail(x::Float64)
+    x < 28 || return 0.0
+    s = 1.0 / (x * x)
+    rb = (-9.86494292470009928597e-03, -7.99283237680523006574e-01,
+          -1.77579549177547519889e+01, -1.60636384855821916062e+02,
+          -6.37566443368389627722e+02, -1.02509513161107724954e+03,
+          -4.83519191608651397019e+02)
+    R = @inline(evalpoly(s, rb))
+    sb = (1.0, 3.03380607434824582924e+01, 3.25792512996573918826e+02,
+          1.53672958608443695994e+03, 3.19985821950859553908e+03,
+          2.55305040643316442583e+03, 4.74528541206955367215e+02,
+          -2.24409524465858183362e+01)
+    S = @inline(evalpoly(s, sb))
+    z = reinterpret(Float64, reinterpret(UInt64, x) & 0xffffffff00000000)
+    return exp(-z * z - 0.5625) * exp((z - x) * (z + x) + R / S) / x
+end
+
+# Float32 erfc(a) for 1/2 ≤ a < 10.06, used from a = 4:
 #
 #   erfc(a) = exp(-a²)·(1 + p)/(1 + 2a),   p = (1 + 2a)·erfcx(a) - 1 ∈ [0.13, 0.29],
 #
@@ -169,7 +128,8 @@ erfc_p_poly(::Type{Float32}) =
     (-0.12235677f0, -0.099024385f0, 0.15763031f0, -0.10297039f0, 0.03275556f0,
      0.0009571584f0, -0.004349045f0, 0.00041324034f0, 0.00053567457f0)
 
-function _erfc_mid(a::T) where {T}
+function _erfc_tail(a::T) where {T}
+    a < T(10.06) || return zero(T)              # erfc(10.06) < nextfloat(0f0)/2
     # exp(-a²) = 2^k·(1 + eh + el)
     h, l = two_prod(a, a)
     k, eh, el = _exp_parts(-h, -l)

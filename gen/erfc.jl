@@ -1,4 +1,4 @@
-# Generates the coefficients used by the Float32 method of `_erfc` for 1/2 ≤ |x| < 10.06 in
+# Generates the coefficients used by the Float32 method of `_erfc_tail` in
 # src/erfc.jl. See that file for the forms being approximated.
 #
 # From the package root, run
