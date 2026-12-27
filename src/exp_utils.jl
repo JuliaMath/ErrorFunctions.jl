@@ -79,7 +79,8 @@ end
     return _exp_mul(-h, -l, one(T))
 end
 
-# Base computes sincos(::Float32) and sincospi(::Float32) in Float64, which is slow here.
+# Base computes sincos(::Float32) and sincospi(::Float32) in Float64, which is slow,
+# especially on GPUs.
 # `_sincos` returns NaN for infinite x instead of throwing an error.
 @inline _sincos(x::Float64) = isfinite(x) ? sincos(x) : (NaN, NaN)
 @inline function _sincos(x::Float32)
