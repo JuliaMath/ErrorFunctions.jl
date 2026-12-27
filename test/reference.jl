@@ -149,6 +149,11 @@
 
         @test logerfc(BigFloat(1000, precision=100)) ≈ -1.0000074801207219e6 rtol=2*eps(Float64)
         @test isnan(logerfc(BigFloat(NaN)))
+        for x in (big"1e-40", big"-1e-40")   # two terms of the Taylor series
+            y = -2x / sqrt(big(π)) - 2x^2 / big(π)
+            @test logerfc(x) ≈ y rtol=4*eps(BigFloat)
+            @test logerfcx(x) ≈ y + x^2 rtol=4*eps(BigFloat)
+        end
 
         for y in (big"1e-1000", big"1e-60", big"0.1", big"0.5", big"1.0", 1+big"1e-50", big"1.2", 2-big"1e-50")
             @test erfc(erfcinv(y)) ≈ y

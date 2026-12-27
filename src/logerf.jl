@@ -8,7 +8,8 @@ Compute the natural logarithm of the complementary error function of ``x``, that
 \quad \text{for} \quad x \in \mathbb{R} \, .
 ```
 
-This is the accurate version of ``\ln(\operatorname{erfc}(x))`` for large ``x``.
+This is the accurate version of ``\ln(\operatorname{erfc}(x))`` for large ``x`` and for ``x``
+near 0.
 
 External links: [Wikipedia](https://en.wikipedia.org/wiki/Error_function).
 
@@ -17,13 +18,15 @@ See also: [`erfcx(x)`](@ref erfcx).
 # Extended help
 
 ## Implementation
-Based on the [`erfc(x)`](@ref erfc) and [`erfcx(x)`](@ref erfcx) functions.
+``\ln(1 - \operatorname{erf}(x))`` for ``x < 1/2``, otherwise
+``\ln(\operatorname{erfcx}(x)) - x^2``.
 """
 function logerfc(x::Real)
-    if x > zero(x)
-        return muladd(-x, x, log(erfcx(x)))
+    # near 0, erfc(x) and erfcx(x) are too close to 1 to take their logarithm
+    if x < oftype(float(x), 0.5)
+        return log1p(-erf(x))
     else
-        return log(erfc(x))
+        return muladd(-x, x, log(erfcx(x)))
     end
 end
 
@@ -37,7 +40,8 @@ Compute the natural logarithm of the scaled complementary error function of ``x`
 \quad \text{for} \quad x \in \mathbb{R} \, .
 ```
 
-This is the accurate version of ``\ln(\operatorname{erfcx}(x))`` for large and negative ``x``.
+This is the accurate version of ``\ln(\operatorname{erfcx}(x))`` for large and negative ``x``,
+and for ``x`` near 0.
 
 External links: [Wikipedia](https://en.wikipedia.org/wiki/Error_function).
 
@@ -46,11 +50,12 @@ See also: [`erfcx(x)`](@ref erfcx).
 # Extended help
 
 ## Implementation
-Based on the [`erfc(x)`](@ref erfc) and [`erfcx(x)`](@ref erfcx) functions.
+``x^2 + \ln(1 - \operatorname{erf}(x))`` for ``x < 1/2``, otherwise
+``\ln(\operatorname{erfcx}(x))``.
 """
 function logerfcx(x::Real)
-    if x < zero(x)
-        return muladd(x, x, log(erfc(x)))
+    if x < oftype(float(x), 0.5)  # see `logerfc`
+        return muladd(x, x, log1p(-erf(x)))
     else
         return log(erfcx(x))
     end
