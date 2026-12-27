@@ -23,8 +23,8 @@ See also: [`erfc(x)`](@ref erfc), [`faddeeva(z)`](@ref faddeeva).
 - `Float32`/`Float64`: polynomial fits to ``(1+2|x|)\operatorname{erfcx}(|x|)`` in the
   variable of Shepherd & Laframboise, Math. Comp. 36 (1981), 249–253,
   with ``\operatorname{erfcx}(x) = 2e^{x^2} - \operatorname{erfcx}(-x)`` for ``x < 0``.
-- `BigFloat`: ``e^{x^2} \operatorname{erfc}(x)`` with guard bits, or the asymptotic series
-  [DLMF 7.12.1](https://dlmf.nist.gov/7.12.1) for large ``x``.
+- `BigFloat`: ``e^{x^2} \operatorname{erfc}(x)`` with guard bits, or a continued
+  fraction ([DLMF 8.9.2](https://dlmf.nist.gov/8.9.2)) for large ``x``.
 - `Complex`: from [`faddeeva`](@ref); `ComplexF16` is computed in `ComplexF32`.
 """
 erfcx(x::Number) = _erfcx(float(x))

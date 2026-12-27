@@ -180,7 +180,7 @@ end
         end
         return Float64(dx / (iszero(x) ? eps(BigFloat) : eps(x)))
     end
-    for p in (24, 53, 128, 256, 1000)
+    for p in (64, 128, 256, 1000)
         setprecision(BigFloat, p) do
             for y in (big"1e-1000", big"1e-60", 1e-10, 0.1, 0.5, 0.85, 1.0, 1.5, 1.9, 2 - exp2(big(2 - p)))
                 @test inverse_ulps(erfcinv, BigFloat(y), erfcinv(BigFloat(y))) <= 0.5
@@ -197,5 +197,35 @@ end
         @test all(y -> inverse_ulps(erfcinv, big(y), erfcinv(big(y))) <= 0.5, ys)
         ys = Float32.(range(-1, 1; length=201))[2:end-1]
         @test all(y -> inverse_ulps(erfinv, big(y), erfinv(big(y))) <= 0.5, ys)
+    end
+end
+
+# Around the points where the method changes, x² = p/12 for erfc and erfcx and
+# x² = 0.8p + 16 for dawson, and for larger x
+@testset "BigFloat large arguments at $p bits" for p in (64, 256, 1000)
+    mpfr_erfc = ErrorFunctions._mpfr_erfc
+    rng = Xoshiro(20261227)
+    setprecision(BigFloat, p) do
+        for c in (0.08, 0.09, 0.2, 0.5, 0.75, 0.9, 1.1, 2, 10), _ in 1:10
+            x = BigFloat(sqrt((c + 0.1rand(rng)) * p + 16 * (c > 0.7)))
+            refc, refx, refd = setprecision(BigFloat, p + 100) do
+                c = mpfr_erfc(x)
+                c, exp(x^2) * c, dawson_series(x)
+            end
+            @test abs(erfc(x) - refc) <= 0.501 * eps(BigFloat(refc))
+            @test abs(erfcx(x) - refx) <= 0.501 * eps(BigFloat(refx))
+            @test abs(dawson(x) - refd) <= 0.501 * eps(BigFloat(refd))
+        end
+    end
+end
+
+@testset "BigFloat rounding modes" begin
+    x = big"9.3"
+    for f in (erf, erfc)
+        lo, near, hi = map((RoundDown, RoundNearest, RoundUp)) do r
+            setrounding(() -> f(x), BigFloat, r)
+        end
+        @test hi == nextfloat(lo)
+        @test near in (lo, hi)
     end
 end

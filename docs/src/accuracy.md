@@ -31,9 +31,8 @@ to ±1 (`erfinv`) and to 0 and 2 (`erfcinv`), subnormal ones included, and 4·10
 the ranges where their largest errors occur. `Float16` arguments are computed in
 `Float32` and rounded.
 
-For `BigFloat`, `erf` and `erfc` call [MPFR](https://www.mpfr.org/), which rounds
-correctly. `erfinv` and `erfcinv` were within 0.5 ulp in checks at 24 to 1000 bits of
-precision.
+For `BigFloat`, `erf`, `erfc`, `erfinv` and `erfcinv` are nearly correctly rounded, with
+errors of at most 0.501 ulp.
 
 ## Complex arguments
 
@@ -56,6 +55,10 @@ For `ComplexF32` arguments, the errors are similar in units of the `Float32` pre
 3·10⁷ random samples per function with ``|x|, |y| < 7``, compared with the `ComplexF64`
 results, the normwise relative error was at most 4 eps where ``\kappa \le 4``. `ComplexF16`
 arguments are computed in `ComplexF32` and rounded.
+
+For `Complex{BigFloat}` arguments, the functions are also backward stable, and the normwise
+relative error is at most 1 eps except near their zeros. Results that depend on the phase of
+``e^{-z^2}`` are not accurate where both components of ``z`` exceed about ``2^{64}``.
 
 ## GPUs
 

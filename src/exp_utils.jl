@@ -1,5 +1,4 @@
-# Error-free transformations, polynomials and exp(±x²) kernels shared by the real and complex
-# methods.
+# Error-free transformations, polynomials, and exp(±x²), exp(-z²) and sincos kernels.
 
 # s + t = a + b exactly
 @inline function two_sum(a, b)
@@ -78,4 +77,62 @@ end
     h, l = two_prod(x, x)
     h > 746 && return zero(T)              # exp(-h) underflows, and l may be NaN
     return _exp_mul(-h, -l, one(T))
+end
+
+# Base computes sincos(::Float32) and sincospi(::Float32) in Float64, which is slow,
+# especially on GPUs.
+# `_sincos` returns NaN for infinite x instead of throwing an error.
+@inline _sincos(x::Float64) = isfinite(x) ? sincos(x) : (NaN, NaN)
+@inline function _sincos(x::Float32)
+    abs(x) <= 1000 || return isfinite(x) ? sincos(x) : (NaN32, NaN32)
+    k = round(x * 0.63661975f0)                         # x = k·π/2 + r
+    r = fma(-k, -4.371139f-8, fma(-k, 1.5707964f0, x))
+    return _sincos_quadrant(r, k)
+end
+_sincospi(x::Union{Float64,BigFloat}) = sincospi(x)
+@inline function _sincospi(x::Float32)                  # for |x| ≤ 1
+    k = round(2x)
+    return _sincos_quadrant(3.1415927f0 * (x - k / 2), k)
+end
+
+# sin and cos of k·π/2 + r for |r| ≤ π/4; gen/faddeeva.jl generates the coefficients
+@inline function _sincos_quadrant(r::Float32, k::Float32)
+    z = r * r
+    s = fma(r * z, @inline(evalpoly(z, (-0.16666664f0, 0.008332748f0, -0.0001958789f0))), r)
+    c = fma(z, fma(z, @inline(evalpoly(z, (0.041666664f0, -0.0013888302f0, 2.4547942f-5))),
+                   -0.5f0), 1.0f0)
+    n = unsafe_trunc(Int32, k)
+    s, c = ifelse(isodd(n), c, s), ifelse(isodd(n), s, c)
+    return ifelse(iszero(n & Int32(2)), s, -s),
+           ifelse(iszero((n + Int32(1)) & Int32(2)), c, -c)
+end
+
+# exp(-z²)·v. The rounding errors of Re(-z²) and Im(-z²) are kept, as large arguments of
+# `exp`, `cos` and `sin` would amplify them.
+@inline function _expmsq_mul(z::Complex{T}, v::Complex{T}) where {T<:Union{Float32,Float64}}
+    x, y = reim(z)
+    big = T === Float32 ? T(0x1p60) : T(0x1p500)        # its square does not overflow
+    if abs(x) < big && abs(y) < big
+        x2, x2l = two_prod(x, x)
+        y2, y2l = two_prod(y, y)
+        r, rl = two_sum(y2, -x2)
+        rl += y2l - x2l
+        p, pl = two_prod(-2x, y)
+    else
+        r, rl = (y - x) * (x + y), zero(T)
+        p, pl = -2x * y, zero(T)
+    end
+    # exp(r) underflows to zero for r < -746; the phase may then be infinite or NaN
+    r < -746 && isfinite(v) && return zero(v)
+    s, c = _sincos(p)
+    uv = Complex(fma(-pl, s, c), fma(pl, c, s)) * v
+    return _exp_mul(r, rl, uv)
+end
+
+# For BigFloat, the guard bits of the callers cover the rounding errors of -z²
+function _expmsq_mul(z::Complex{BigFloat}, v::Complex{BigFloat})
+    x, y = reim(z)
+    e = exp((y - x) * (y + x))
+    iszero(e) && return zero(v)             # the phase may be too large for `cis`
+    return e * (cis(-2 * x * y) * v)
 end

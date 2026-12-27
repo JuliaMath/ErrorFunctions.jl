@@ -7,6 +7,8 @@ using Test
 using Aqua: Aqua
 using ExplicitImports: ExplicitImports
 
+include("complex_reference.jl")
+
 @testset "ErrorFunctions" begin
     include("reference.jl")
     include("accuracy.jl")

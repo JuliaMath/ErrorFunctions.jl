@@ -1,5 +1,5 @@
 @testset "ChainRules" begin
-    for z in (1.0 + 0.5im, -0.3 + 2.0im, 3.0 - 1.0im, 0.2 - 0.1im)
+    for z in (1.0 + 0.5im, -0.3 + 2.0im, 3.0 - 1.0im, 0.2 - 0.1im, big(1.0 + 0.5im))
         for f in (erf, erfc, erfcx, erfi, dawson, faddeeva)
             test_scalar(f, z)
         end

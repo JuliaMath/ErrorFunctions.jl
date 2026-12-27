@@ -1,5 +1,3 @@
-include("complex_reference.jl")
-
 const CFUNS = (erf, erfc, erfcx, erfi, dawson, faddeeva)
 
 @testset "complex reference values" begin
@@ -244,4 +242,83 @@ end
         end
         @test maximum(errs) <= 15
     end
+end
+
+@testset "complex BigFloat special values" begin
+    vals = (0.0, -0.0, 1e-300, -1e-300, 1.0, -1.0, 30.0, -30.0, 1e300, -1e300,
+            Inf, -Inf, NaN)
+    for f in CFUNS, x in vals, y in vals
+        @test @inferred(f(Complex{BigFloat}(x, y))) isa Complex{BigFloat}
+    end
+    for x in (0.0, -0.0), y in (0.0, -0.0)
+        z = Complex{BigFloat}(x, y)
+        @test isequal(erf(z), z)
+        @test isequal(erfi(z), z)
+        @test isequal(dawson(z), z)
+        @test erfc(z) == erfcx(z) == faddeeva(z) == 1
+    end
+    @test erf(Complex{BigFloat}(Inf, 1)) == 1
+    @test erfc(Complex{BigFloat}(-Inf, 1)) == 2
+    @test faddeeva(Complex{BigFloat}(1, Inf)) == 0
+    @test all(isnan, reim(faddeeva(Complex{BigFloat}(1, NaN))))
+    # On the axes, the results agree with the real methods
+    x = big"1.7"
+    @test erf(complex(x)) == erf(x)
+    @test erfc(complex(x)) == erfc(x)
+    @test erfcx(complex(x)) == erfcx(x)
+    @test erfi(complex(x)) == erfi(x)
+    @test dawson(complex(x)) == dawson(x)
+    # exp(y²) overflows; the zero real part is kept
+    @test isequal(dawson(complex(big"0.0", big"1e300")), complex(big"0.0", big"Inf"))
+end
+
+@testset "complex BigFloat symmetries" begin
+    rng = Xoshiro(1)
+    for _ in 1:50
+        z = big(complex(randn(rng), randn(rng)) * exp2(4 * randn(rng)))
+        for f in (erf, erfi, dawson)
+            @test f(-z) == -f(z)
+        end
+        for f in (erf, erfc, erfcx, erfi, dawson)
+            @test f(conj(z)) == conj(f(z))
+        end
+        @test faddeeva(-conj(z)) == conj(faddeeva(z))
+    end
+end
+
+@testset "complex BigFloat accuracy at $p bits" for p in (64, 256, 1000)
+    rng = Xoshiro(p)
+    n = EXHAUSTIVE ? 2000 : 100
+    setprecision(BigFloat, p) do
+        zs = big.(complex_samples(rng, n))
+        for f in CFUNS
+            @test maximum(z -> normwise(f(z), ref_complex(f, z, p + 64)), zs) <= 1
+        end
+        # Next to a zero of f, the result is as accurate as the rounding of z allows
+        for f in CFUNS
+            for z in complex_zeros(f, rng, Float64, 5)
+                zb = big(z)
+                for _ in 1:6                                 # Newton's method
+                    w = f(zb)
+                    zb -= w / derivative(f, zb, w)
+                end
+                @test abs(f(zb)) < 1e4 * eps(BigFloat)
+                @test stability(f, zb, ref_complex(f, zb, 2p + 128)) <= 1
+            end
+        end
+    end
+end
+
+@testset "complex BigFloat large arguments" begin
+    # w(z) = 2exp(-z²) - w(-z), with exp(-z²) = cis(2x²) for z = x - ix
+    for x in (big"1e6" / 3, big"1e18" / 3)
+        ref = setprecision(() -> 2 * cis(2 * x^2) - w_asymptotic(complex(-x, x)),
+                           BigFloat, 4000)
+        @test normwise(faddeeva(complex(x, -x)), ref) <= 2
+    end
+    # exp(-z²) underflows
+    x = big(2.0)^400
+    @test faddeeva(complex(x, big"1.0")) ≈ im / (sqrt(big(π)) * x) rtol = 4eps(BigFloat)
+    @test erf(complex(x, big"1.0")) == 1
+    @test erfc(complex(x, big"1.0")) == 0
 end
