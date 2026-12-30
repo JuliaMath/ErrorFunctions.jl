@@ -82,11 +82,10 @@ function _erfcinv(y::T) where {T<:Union{Float32,Float64}}
         y > zero(T) && return _erfcinv_tail(y)
     elseif y < T(0.5)
         return _erfcinv_mid(y)
-    elseif y <= T(1.5)
+    elseif y <= T(1.9375)
         return _erfinv(one(T) - y)                    # 1 - y is exact
     elseif y < T(2)
-        z = T(2) - y                                  # exact
-        return -(z < T(0.0625) ? _erfcinv_tail(z) : _erfcinv_mid(z))
+        return -_erfcinv_tail(T(2) - y)               # 2 - y is exact
     end
     isnan(y) && return y
     y == zero(T) && return T(Inf)
@@ -118,13 +117,15 @@ end
 end
 
 # erfcinv(z) for 1/16 ≤ z < 1/2, as erfinv(1 - z). Here 1 - z = a + δ exactly, and the
-# first-order term δ·(√π/2)·exp(x²) enters before the final rounding.
-function _erfcinv_mid(z::T) where {T}
+# first-order term δ·D, with D = erfinv'(a) = (√π/2)·exp(x²), enters before the final
+# rounding. This term is at most 1.3 ulp of the result, so a quadratic in z is accurate
+# enough for D: its error changes the result by at most 0.17 ulp. It is faster than `exp`.
+@inline function _erfcinv_mid(z::T) where {T}
     a = one(T) - z
     δ = (one(T) - a) - z
     c, r = _erfinv_parts(a)
-    x = fma(a, c, r)
-    return fma(a, c, fma((T(sqrtπ) / 2) * exp(x * x), δ, r))
+    D = @inline(evalpoly(z, erfcinv_mid_deriv(T)))
+    return fma(a, c, fma(D, δ, r))
 end
 
 # erfcinv(z) for 0 < z < 1/16. With L = -log(z) and t = 1/√L, erfcinv(z) = √L·f(t), where
@@ -179,6 +180,8 @@ erfinv_mid_num(::Type{Float64}) =
 erfinv_mid_den(::Type{Float64}) =
     (0.00011454702691619906, 0.027269866582344874, 1.2458058973389154, 18.14255547090933,
      99.2233061929752, 209.29992458177438, 155.43341781880426, 29.402387627863156)
+erfcinv_mid_deriv(::Type{Float64}) =
+    (5.751261384124015, -23.87256253881106, 29.83675640848487)
 erfcinv_ln2(::Type{Float64}) = (0.6931471805598903, 5.497923018708371e-14)
 erfcinv_tail_t0(::Type{Float64}) = 0.37396018569021433
 erfcinv_tail_c(::Type{Float64}) = (0.8880279032157402, 1.5883968280189635e-17)
@@ -205,6 +208,8 @@ erfinv_mid_num(::Type{Float32}) =
     (0.028337149f0, 1.2649472f0, 8.228755f0, 8.974401f0, 0.313507f0)
 erfinv_mid_den(::Type{Float32}) =
     (0.0067928387f0, 0.5730911f0, 7.429288f0, 21.637548f0, 12.164406f0)
+erfcinv_mid_deriv(::Type{Float32}) =
+    (5.751261f0, -23.872562f0, 29.836756f0)
 erfcinv_ln2(::Type{Float32}) = (0.69314575f0, 1.4286068f-6)
 erfcinv_tail_t0(::Type{Float32}) = 0.34948048f0
 erfcinv_tail_c(::Type{Float32}) = (0.8982554f0, 1.696339f-8)

@@ -58,7 +58,7 @@ julia> erfcinv(1e-300)
 ## Accuracy
 
 For real `Float32` and `Float64` arguments, the maximum errors of `erf`, `erfc`, `erfcx`,
-`erfi`, `dawson`, `erfinv` and `erfcinv` range from 0.72 to 2.74 ulp, depending on the
+`erfi`, `dawson`, `erfinv` and `erfcinv` range from 0.70 to 1.97 ulp, depending on the
 function and type. For `ComplexF64` arguments, the normwise relative error
 is at most about 5 eps where the functions are well-conditioned. See the
 [documentation](https://JuliaMath.github.io/ErrorFunctions.jl/stable/accuracy/) for

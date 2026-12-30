@@ -68,10 +68,10 @@ function _erfcx(x::T) where {T<:Union{Float32,Float64}}
     # p = (1+2a)·erfcx(a) - 1 = (1+q)·P
     p = if a <= 4
         s = 2 * (a / b)                                     # 1 + q
-        s * @inline(evalpoly(s - one(T), erfcx_poly_lo(T)))
+        s * _evalpoly_split(s - one(T), erfcx_poly_lo(T))
     else
         t = 8 / b                                           # 1 - q
-        P = @inline(evalpoly(t, erfcx_poly_hi(T)))
+        P = _evalpoly_split(t, erfcx_poly_hi(T))
         fma(-t, P, 2P)                                      # (2 - t)·P with one rounding
     end
     # erfcx(a) = (1+p)/(1+2a). Dividing by a+1/2 rather than 1+2a avoids overflow; the
@@ -112,6 +112,16 @@ function _erfcx_deriv(x::T, E::T) where {T<:Union{Float32,Float64}}
 end
 
 _erfcx_deriv(x::Float16, E::Float16) = Float16(_erfcx_deriv(Float32(x), Float32(E)))
+
+# evalpoly(x, c), with the even and odd powers of x summed separately by Horner's rule in x².
+# The two sums are independent, so the CPU can overlap them, which roughly halves the
+# latency of a long polynomial. As with `@inline(evalpoly(x, c))`, c stays a set of immediates.
+@inline function _evalpoly_split(x, c::NTuple{N}) where {N}
+    even = ntuple(i -> c[2i-1], Val((N + 1) ÷ 2))
+    odd = ntuple(i -> c[2i], Val(N ÷ 2))
+    x2 = x * x
+    return muladd(x, @inline(evalpoly(x2, odd)), @inline(evalpoly(x2, even)))
+end
 
 # evalpoly(x, c) and its derivative with respect to x, by Horner's rule. foldl over a tuple
 # unrolls, so c stays a set of immediates as with `@inline(evalpoly(x, c))`.

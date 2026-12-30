@@ -47,6 +47,15 @@ function fit_mid(T, n, d)
     return reflect(P, 0.25), reflect(Q, 0.25), g0, e
 end
 
+# 1/16 ≤ z ≤ 1/2: polynomial in z for D(z) = erfinv'(1 - z) = (√π/2)·exp(erfcinv(z)²).
+# D multiplies the rounding error of 1 - z, which is at most eps/4. The weight is that bound
+# in ulps of erfcinv(z), so the fit minimizes the error in ulps of the result.
+function fit_mid_deriv(n)
+    D(z) = SQRTPI_2 * exp(erfcinv(z)^2)
+    P, _, e = ratfit(D, z -> exp2(big(-2 - exponent(erfcinv(z)))), 0.0625, 0.5, n, 0)
+    return P, e
+end
+
 # z < 1/16, with L = -log(z) and t = 1/√L: f(t) = erfcinv(z)/√L
 tofz(z) = 1 / sqrt(-log(big(z)))
 f(t) = erfcinv(exp(-1 / t^2)) * t
@@ -87,6 +96,9 @@ for (T, degs, zsplit) in ((Float64, (6, 7, 7, 7), 1e-20),
     println("erfinv_mid_g0(::Type{$T}) = ", hilo(T, g0))
     println("erfinv_mid_num(::Type{$T}) = ", show_tuple(T, Pm))
     println("erfinv_mid_den(::Type{$T}) = ", show_tuple(T, Qm))
+    D, eD = fit_mid_deriv(2)
+    println("# error from erfcinv_mid_deriv, in ulps of erfcinv: ", Float64(eD))
+    println("erfcinv_mid_deriv(::Type{$T}) = ", show_tuple(T, D))
     println("erfcinv_ln2(::Type{$T}) = ", ln2_split(T))
     println("erfcinv_tail_t0(::Type{$T}) = ", repr(T(t0)))
     println("erfcinv_tail_c(::Type{$T}) = ", hilo(T, c))

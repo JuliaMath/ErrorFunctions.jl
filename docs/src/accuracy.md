@@ -13,23 +13,23 @@ Maximum error in ulp:
 |---|---|---|---|---|
 | `erf` | 0.70 | 0.70 | 0.79 | 0.79 |
 | `erfc` | 0.76 | 0.76 | 0.92 | 0.76 |
-| `erfcx` | 1.53 | 1.93 | 1.35 | 1.95 |
-| `erfi` | 0.85 | 0.85 | 0.72 | 0.74 |
-| `dawson` | 0.79 | 0.79 | 0.74 | 0.75 |
-| `logerfc` | 2.50 | 1.64 | 2.46 | 1.56 |
-| `logerfcx` | 4.36 | 1.59 | 3.87 | 1.59 |
+| `erfcx` | 1.52 | 1.93 | 1.55 | 1.97 |
+| `erfi` | 0.85 | 0.85 | 0.82 | 0.82 |
+| `dawson` | 0.79 | 0.79 | 0.79 | 0.79 |
+| `logerfc` | 2.62 | 1.64 | 2.92 | 1.70 |
+| `logerfcx` | 3.95 | 1.59 | 4.27 | 1.66 |
 
 | | `Float32` | `Float64` |
 |---|---|---|
 | `erfinv` | 1.17 | 1.27 |
-| `erfcinv` | 1.23 | 1.24 |
+| `erfcinv` | 1.23 | 1.41 |
 
 `Float32` values are from all inputs. `Float64` values are the largest seen in more than
-10⁷ random samples per function (8·10⁵ per sign for `logerfc` and `logerfcx`), so the
-true maxima may be somewhat higher; the samples for the inverses include arguments close
-to ±1 (`erfinv`) and to 0 and 2 (`erfcinv`), subnormal ones included, and 4·10⁶ more in
-the ranges where their largest errors occur. `Float16` arguments are computed in
-`Float32` and rounded.
+10⁷ random samples per function (10⁶ per sign for `logerfc` and `logerfcx`), and except for
+`erf` and `erfc` in at least 2·10⁶ more in the ranges where the largest errors occur. The
+true maxima may be somewhat higher. The samples for the inverses include arguments close
+to ±1 (`erfinv`) and to 0 and 2 (`erfcinv`), subnormal ones included. `Float16` arguments
+are computed in `Float32` and rounded.
 
 For `BigFloat`, `erf`, `erfc`, `erfinv` and `erfcinv` are nearly correctly rounded, with
 errors of at most 0.501 ulp.
