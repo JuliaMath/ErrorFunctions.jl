@@ -237,7 +237,7 @@ function erfinv_newton(y::BigFloat, x0 = erfinv(Float64(y)))
     x = setprecision(BigFloat, p + NEWTON_GUARD_BITS) do
         x = BigFloat(x0)
         for _ in 1:NEWTON_MAXITER
-            Δx = (erf(x) - y) * exp(x^2) * (sqrtπ / 2)
+            Δx = (erf(x) - y) * exp(x^2) * sqrtπ / 2       # sqrtπ / 2 alone is a Float64
             x -= Δx
             abs(Δx) <= ldexp(abs(x), -p - 1) && return x
         end
@@ -262,7 +262,7 @@ function erfcinv_newton(y::BigFloat)
         logy = log(y)
         for _ in 1:NEWTON_MAXITER
             e = erfc(x)
-            Δx = (log(e) - logy) * e * exp(x^2) * (sqrtπ / 2)
+            Δx = (log(e) - logy) * e * exp(x^2) * sqrtπ / 2       # sqrtπ / 2 alone is a Float64
             x += Δx
             abs(Δx) <= ldexp(abs(x), -p - 1) && return x
         end
