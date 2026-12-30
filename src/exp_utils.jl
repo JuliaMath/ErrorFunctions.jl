@@ -26,12 +26,11 @@ end
 
 # evalpoly(x, c) by Estrin's scheme, for any length: neighbouring terms are combined in pairs,
 # which leaves a polynomial in x² of half the length
-@inline _estrin(x, c::Tuple{Any}) = c[1]
-@inline _estrin(x, c::Tuple) = _estrin(x * x, _estrin_pairs(x, c))
-@inline _estrin_pairs(x, c::Tuple{}) = ()
-@inline _estrin_pairs(x, c::Tuple{Any}) = c
-@inline _estrin_pairs(x, c::Tuple) =
-    (muladd(x, c[2], c[1]), _estrin_pairs(x, Base.tail(Base.tail(c)))...)
+@inline _estrin(x, c::NTuple{1}) = c[1]
+@inline function _estrin(x, c::NTuple{N}) where {N}
+    pairs = ntuple(i -> muladd(x, c[2i], c[2i-1]), Val(N ÷ 2))
+    return _estrin(x * x, isodd(N) ? (pairs..., c[N]) : pairs)
+end
 
 pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
 pow2(::Type{Float64}, n::Integer) = reinterpret(Float64, (n % Int64 + Int64(1023)) << 52)

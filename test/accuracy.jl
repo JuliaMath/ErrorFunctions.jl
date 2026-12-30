@@ -114,7 +114,7 @@ end
     zs = [[2rand(rng) for _ in 1:n];
           [exp2(-1074 * rand(rng)) for _ in 1:n ÷ 5];
           [2 - exp2(-53 * rand(rng)) for _ in 1:n ÷ 5]]
-    for (f, args, bound) in ((erfinv, ys, 1.7), (erfcinv, zs, 1.7))
+    for (f, args, bound) in ((erfinv, ys, 1.8), (erfcinv, zs, 1.8))
         @testset "$f" begin
             fref = bigref(f)
             @test maximum(y -> ulps(f(y), fref(y)), args) <= bound

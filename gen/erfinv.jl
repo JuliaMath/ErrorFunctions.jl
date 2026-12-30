@@ -60,19 +60,18 @@ function fit_log(n)
     return [big(-0.0); 1; P], e
 end
 
-# z < 1/16, with L = -log(z): erfcinv(z)² = L - 1 - h(L), for Llo ≤ L ≤ Lhi. The error is in
-# ulps of erfcinv(z).
-function fit_tail(::Type{T}, n, d, Llo, Lhi) where {T}
+# 0 < z < 1/16, with L = -log(z): erfcinv(z)² = L - 1 - h(L), with h of degrees n and n. The
+# error is in ulps of erfcinv(z).
+function fit_tail(::Type{T}, n) where {T}
     y(L) = erfcinv(exp(-L))
-    return ratfit(L -> L - 1 - y(L)^2, L -> 1 / (2 * y(L) * eps(T(y(L)))), Llo, Lhi, n, d)
+    return ratfit(L -> L - 1 - y(L)^2, L -> 1 / (2 * y(L) * eps(T(y(L)))),
+                  log(big(16)), -log(big(nextfloat(zero(T)))), n, n)
 end
 
 # For each type: the degree of the central fit, the pieces per binade and the lengths of the
-# polynomials for the table, the degree of the fit of log, and the degrees of the tail fits
-# with the L where each ends.
-for (T, dc, N, lens, dlog, tails) in
-    ((Float64, 5, 64, (2, 2, 3, 3), 19, ((10, 10, 46), (9, 9, -log(big(nextfloat(0.0)))))),
-     (Float32, 2, 32, (2,), 8, ((5, 5, -log(big(nextfloat(0.0f0)))),)))
+# polynomials for the table, and the degrees of the fits of log and of the tail.
+for (T, dc, N, lens, dlog, dtail) in ((Float64, 5, 64, (2, 2, 3, 3), 19, 15),
+                                      (Float32, 2, 32, (2,), 8, 5))
     Pc, ec = fit_central(dc)
     println("# $T central fit: weighted error ", Float64(ec))
     println("erfinv_central(::$T), √π/2: ", hilo(T, SQRTPI_2))
@@ -83,11 +82,7 @@ for (T, dc, N, lens, dlog, tails) in
     Pl, el = fit_log(dlog)
     println("# $T log fit: error ", Float64(el))
     println("erfcinv_tail_log1p(::$T): ", show_tuple(T, Pl))
-    Llo = log(big(16))
-    for (n, d, Lhi) in tails
-        Pt, Qt, et = fit_tail(T, n, d, Llo, Lhi)
-        println("# $T tail fit up to L = ", Float64(Lhi), ": error ", Float64(et), " ulp")
-        println("erfcinv_tail_h(::$T): ", show_tuple(T, Pt), " / ", show_tuple(T, Qt))
-        Llo = big(Lhi)
-    end
+    Pt, Qt, et = fit_tail(T, dtail)
+    println("# $T tail fit: error ", Float64(et), " ulp")
+    println("erfcinv_tail_h(::$T): ", show_tuple(T, Pt), " / ", show_tuple(T, Qt))
 end
