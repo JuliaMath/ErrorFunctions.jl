@@ -1,6 +1,6 @@
 module ErrorFunctions
 
-using IrrationalConstants: invsqrt2, invsqrtπ, loghalf, sqrtπ
+using IrrationalConstants: invsqrt2, invsqrtπ, loghalf, logtwo, sqrtπ
 using Base.Rounding: rounding_raw
 
 export erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc, logerfcx, logerf

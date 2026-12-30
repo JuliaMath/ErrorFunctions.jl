@@ -13,15 +13,6 @@ include("ratfit.jl")
 
 setprecision(BigFloat, 256)
 
-# Monomial coefficients in w of p(σ - w), given those of p
-function reflect(c, σ)
-    m = zeros(BigFloat, length(c))
-    for i in eachindex(c), j in 1:i
-        m[j] += c[i] * binomial(big(i - 1), big(j - 1)) * big(σ)^(i - j) * (-1)^(j - 1)
-    end
-    return m
-end
-
 hilo(::Type{T}, x) where {T} = (hi = T(x); (hi, T(x - hi)))
 show_tuple(T, c) = "(" * join(repr.(T.(c)), ", ") * ")"
 
@@ -30,84 +21,68 @@ const SQRTPI_2 = sqrt(big(π)) / 2
 # erfinv(a)/a as a function of s = a²
 g(s) = (a = sqrt(s); erfinv(a) / a)
 
-# |a| ≤ 3/4: g(s) = √π/2 + s·R(s), R rational in w = 1 - s
-function fit_central(T, n, d)
+# |a| ≤ 1/8: g(s) = √π/2 + s·P(s)
+function fit_central(n)
     R(s) = s < big"1e-60" ? SQRTPI_2 * big(π) / 12 : (g(s) - SQRTPI_2) / s
-    P, Q, e = ratfit(R, s -> (s + big"1e-30") / g(s + big"1e-60"), 0, 0.5625, n, d)
-    return reflect(P, 1), reflect(Q, 1), e
-end
-
-# 3/4 ≤ a ≤ 15/16: g(s) = g(3/4) + τ·R(τ), τ = s - 3/4, R rational in w = 1/4 - τ = 1 - s
-function fit_mid(T, n, d)
-    g0 = g(big(0.75))
-    R(τ) = abs(τ) < big"1e-60" ? (g(big(0.75) + big"1e-40") - g0) / big"1e-40" :
-                                 (g(big(0.75) + τ) - g0) / τ
-    w(τ) = (abs(τ) + big"1e-30") / g(big(0.75) + τ)
-    P, Q, e = ratfit(R, w, -0.1875, 0.12890625, n, d)
-    return reflect(P, 0.25), reflect(Q, 0.25), g0, e
-end
-
-# 1/16 ≤ z ≤ 1/2: polynomial in z for D(z) = erfinv'(1 - z) = (√π/2)·exp(erfcinv(z)²).
-# D multiplies the rounding error of 1 - z, which is at most eps/4. The weight is that bound
-# in ulps of erfcinv(z), so the fit minimizes the error in ulps of the result.
-function fit_mid_deriv(n)
-    D(z) = SQRTPI_2 * exp(erfcinv(z)^2)
-    P, _, e = ratfit(D, z -> exp2(big(-2 - exponent(erfcinv(z)))), 0.0625, 0.5, n, 0)
+    P, _, e = ratfit(R, s -> (s + big"1e-30") / g(s + big"1e-60"), 0, big(1) / 64, n, 0)
     return P, e
 end
 
-# z < 1/16, with L = -log(z) and t = 1/√L: f(t) = erfcinv(z)/√L
-tofz(z) = 1 / sqrt(-log(big(z)))
-f(t) = erfcinv(exp(-1 / t^2)) * t
-
-# zlo ≤ z < 1/16: f(t) = f(t0) + (t - t0)·R(t), t0 near the middle of the interval
-function fit_tail_upper(T, n, d, zlo)
-    t0 = big(T((tofz(zlo) + tofz(1 / 16)) / 2))
-    c = f(t0)
-    R(t) = abs(t - t0) < big"1e-50" ? (f(t0 + big"1e-30") - c) / big"1e-30" :
-                                      (f(t) - c) / (t - t0)
-    P, Q, e = ratfit(R, t -> abs(t - t0) / f(t) + big"1e-40", tofz(zlo), tofz(1 / 16), n, d)
-    return P, Q, t0, c, e
+# 1/16 ≤ z < 7/8, with each binade split into N pieces: the polynomials c3, c4, … in s = y0²
+# of `erfcinv_taylor`, which have lens[k-2] coefficients, by least squares over all pieces. The
+# error is in ulps.
+function fit_table(::Type{T}, N, lens) where {T}
+    rows, b = Vector{BigFloat}[], BigFloat[]
+    for i in 0:(15N ÷ 4 - 1)
+        e, j = divrem(i, N)
+        z0 = exp2(big(e - 4)) * (1 + big(2j + 1) / 2N)
+        y0 = erfcinv(z0)
+        D = -SQRTPI_2 * exp(y0^2)
+        for t in 1:12
+            h = exp2(big(e - 5)) / N * cospi(big(2t - 1) / 24)
+            u, y = D * h, erfcinv(z0 + h)
+            w = 1 / eps(T(y))
+            push!(rows, [w * u^k * (iseven(k) ? y0 : 1) * y0^2m
+                         for k in 3:2+length(lens) for m in 0:lens[k-2]-1])
+            push!(b, w * (y - y0 - u - y0 * u^2))
+        end
+    end
+    A = permutedims(reduce(hcat, rows))
+    c = T.(qr(A) \ b)
+    return c, maximum(abs, A * c - b)
 end
 
-# zmin ≤ z < zhi: f(t) = 1 + R(t)
-fit_tail_lower(T, n, d, zmin, zhi) =
-    ratfit(t -> f(t) - 1, t -> 1 / f(t), tofz(zmin), tofz(zhi), n, d)
+# log(1 + f) for √½ ≤ 1 + f ≤ √2. Only the absolute error matters.
+fit_log(n, d) = ratfit(f -> log(1 + f), f -> 1, sqrt(big(0.5)) - 1, sqrt(big(2)) - 1, n, d)
 
-# log(2) = hi + lo, with hi short enough that k·hi is exact for every exponent k of T
-function ln2_split(T)
-    kbits = ndigits(-exponent(nextfloat(zero(T))); base = 2)
-    scale = big(2)^(precision(T) - kbits)
-    hi = T(round(log(big(2)) * scale) / scale)
-    return hi, T(log(big(2)) - hi)
+# z < 1/16, with L = -log(z): erfcinv(z)² = L - 1 - h(L), for Llo ≤ L ≤ Lhi. The error is in
+# ulps of erfcinv(z).
+function fit_tail(::Type{T}, n, d, Llo, Lhi) where {T}
+    y(L) = erfcinv(exp(-L))
+    return ratfit(L -> L - 1 - y(L)^2, L -> 1 / (2 * y(L) * eps(T(y(L)))), Llo, Lhi, n, d)
 end
 
-# Degrees of the central, mid, upper-tail and lower-tail fits; the Float32 upper tail
-# covers all z < 1/16.
-for (T, degs, zsplit) in ((Float64, (6, 7, 7, 7), 1e-20),
-                          (Float32, (3, 4, 4, 0), nextfloat(0.0f0)))
-    Pc, Qc, ec = fit_central(T, degs[1], degs[1])
-    Pm, Qm, g0, em = fit_mid(T, degs[2], degs[2])
-    Pu, Qu, t0, c, eu = fit_tail_upper(T, degs[3], degs[3], zsplit)
-    println("# $T weighted fit errors: ", join(Float64.((ec, em, eu)), ", "))
-    println("erfinv_sqrtpi_2(::Type{$T}) = ", hilo(T, SQRTPI_2))
-    println("erfinv_central_num(::Type{$T}) = ", show_tuple(T, Pc))
-    println("erfinv_central_den(::Type{$T}) = ", show_tuple(T, Qc))
-    println("erfinv_mid_g0(::Type{$T}) = ", hilo(T, g0))
-    println("erfinv_mid_num(::Type{$T}) = ", show_tuple(T, Pm))
-    println("erfinv_mid_den(::Type{$T}) = ", show_tuple(T, Qm))
-    D, eD = fit_mid_deriv(2)
-    println("# error from erfcinv_mid_deriv, in ulps of erfcinv: ", Float64(eD))
-    println("erfcinv_mid_deriv(::Type{$T}) = ", show_tuple(T, D))
-    println("erfcinv_ln2(::Type{$T}) = ", ln2_split(T))
-    println("erfcinv_tail_t0(::Type{$T}) = ", repr(T(t0)))
-    println("erfcinv_tail_c(::Type{$T}) = ", hilo(T, c))
-    println("erfcinv_tail_upper_num(::Type{$T}) = ", show_tuple(T, Pu))
-    println("erfcinv_tail_upper_den(::Type{$T}) = ", show_tuple(T, Qu))
-    if degs[4] > 0
-        Pl, Ql, el = fit_tail_lower(T, degs[4], degs[4], nextfloat(zero(T)), zsplit)
-        println("# $T lower-tail weighted fit error: ", Float64(el))
-        println("erfcinv_tail_lower_num(::Type{$T}) = ", show_tuple(T, Pl))
-        println("erfcinv_tail_lower_den(::Type{$T}) = ", show_tuple(T, Ql))
+# For each type: the degree of the central fit, the pieces per binade and the lengths of the
+# polynomials for the table, the degrees of the fit of log, and the degrees of the tail fits
+# with the L where each ends.
+for (T, dc, N, lens, dlog, tails) in
+    ((Float64, 5, 64, (2, 2, 3, 3), (6, 6), ((10, 10, 46), (9, 9, -log(big(nextfloat(0.0)))))),
+     (Float32, 2, 32, (2,), (8, 0), ((5, 5, -log(big(nextfloat(0.0f0)))),)))
+    Pc, ec = fit_central(dc)
+    println("# $T central fit: weighted error ", Float64(ec))
+    println("erfinv_central(::$T), √π/2: ", hilo(T, SQRTPI_2))
+    println("erfinv_central(::$T), P: ", show_tuple(T, Pc))
+    C, eC = fit_table(T, N, lens)
+    println("# $T table fit: error ", Float64(eC), " ulp")
+    println("erfcinv_taylor(::$T), c3, …: ", show_tuple(T, C))
+    Pl, Ql, el = fit_log(dlog...)
+    println("# $T log fit: error ", Float64(el))
+    println("erfcinv_tail_log1p(::$T): ", show_tuple(T, Pl), " / ", show_tuple(T, Ql))
+    Llo = log(big(16))
+    for (n, d, Lhi) in tails
+        Pt, Qt, et = fit_tail(T, n, d, Llo, Lhi)
+        println("# $T tail fit up to L = ", Float64(Lhi), ": error ", Float64(et), " ulp")
+        println("erfcinv_tail_h(::$T): ", show_tuple(T, Pt), " / ", show_tuple(T, Qt))
+        Llo = big(Lhi)
     end
 end

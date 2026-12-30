@@ -21,8 +21,8 @@ Maximum error in ulp:
 
 | | `Float32` | `Float64` |
 |---|---|---|
-| `erfinv` | 1.17 | 1.27 |
-| `erfcinv` | 1.23 | 1.41 |
+| `erfinv` | 1.28 | 1.63 |
+| `erfcinv` | 1.39 | 1.61 |
 
 `Float32` values are from all inputs. `Float64` values are the largest seen in more than
 10⁷ random samples per function (10⁶ per sign for `logerfc` and `logerfcx`), and except for
@@ -64,7 +64,7 @@ relative error is at most 1 eps except near their zeros. Results that depend on 
 
 Inside GPU kernels, elementary functions such as `exp`, `expm1`, `log` and `sin` use the
 device's implementations, so the errors can differ from those above. For example, `erfcx`
-for ``x < 0`` uses `expm1`, and the tails of `erfinv` and `erfcinv` use `log`. With
+for ``x < 0`` uses `expm1`. With
 OpenCL.jl on the [pocl](https://portablecl.org/) CPU device, the real-argument results of
 `erf`, `erfc`, `erfcx`, `erfi`, `dawson`, `erfinv` and `erfcinv` differ from those on the
 host by at most 3 ulp on a grid of inputs, and their maximum errors on that grid are at
