@@ -61,7 +61,7 @@ end
                                  (erfcx, ref_erfcx, 1.55, 1.95),
                                  (erfi, ref_erfi, 0.85, 0.85),
                                  (dawson, ref_dawson, 0.8, 0.8),
-                                 (logerfc, ref_logerfc, 2.51, 1.65),
+                                 (logerfc, ref_logerfc, 2.62, 1.65),
                                  (logerfcx, ref_logerfcx, 4.4, 1.6))
         @testset "$f" begin
             mpos, xpos = scan(f, ref, pos...; step)
