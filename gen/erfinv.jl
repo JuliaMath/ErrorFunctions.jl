@@ -52,8 +52,13 @@ function fit_table(::Type{T}, N, lens) where {T}
     return c, maximum(abs, A * c - b)
 end
 
-# log(1 + f) for √½ ≤ 1 + f ≤ √2. Only the absolute error matters.
-fit_log(n, d) = ratfit(f -> log(1 + f), f -> 1, sqrt(big(0.5)) - 1, sqrt(big(2)) - 1, n, d)
+# log(1 + f) for √½ ≤ 1 + f ≤ √2, with the first two coefficients fixed at 0 and 1. Only the
+# absolute error matters. The zero is -0.0 because adding that is free.
+function fit_log(n)
+    P, _, e = ratfit(f -> (log(1 + f) - f) / f^2, abs2, sqrt(big(0.5)) - 1, sqrt(big(2)) - 1,
+                     n - 2, 0; sk = 1)
+    return [big(-0.0); 1; P], e
+end
 
 # z < 1/16, with L = -log(z): erfcinv(z)² = L - 1 - h(L), for Llo ≤ L ≤ Lhi. The error is in
 # ulps of erfcinv(z).
@@ -63,11 +68,11 @@ function fit_tail(::Type{T}, n, d, Llo, Lhi) where {T}
 end
 
 # For each type: the degree of the central fit, the pieces per binade and the lengths of the
-# polynomials for the table, the degrees of the fit of log, and the degrees of the tail fits
+# polynomials for the table, the degree of the fit of log, and the degrees of the tail fits
 # with the L where each ends.
 for (T, dc, N, lens, dlog, tails) in
-    ((Float64, 5, 64, (2, 2, 3, 3), (6, 6), ((10, 10, 46), (9, 9, -log(big(nextfloat(0.0)))))),
-     (Float32, 2, 32, (2,), (8, 0), ((5, 5, -log(big(nextfloat(0.0f0)))),)))
+    ((Float64, 5, 64, (2, 2, 3, 3), 19, ((10, 10, 46), (9, 9, -log(big(nextfloat(0.0)))))),
+     (Float32, 2, 32, (2,), 8, ((5, 5, -log(big(nextfloat(0.0f0)))),)))
     Pc, ec = fit_central(dc)
     println("# $T central fit: weighted error ", Float64(ec))
     println("erfinv_central(::$T), √π/2: ", hilo(T, SQRTPI_2))
@@ -75,9 +80,9 @@ for (T, dc, N, lens, dlog, tails) in
     C, eC = fit_table(T, N, lens)
     println("# $T table fit: error ", Float64(eC), " ulp")
     println("erfcinv_taylor(::$T), c3, …: ", show_tuple(T, C))
-    Pl, Ql, el = fit_log(dlog...)
+    Pl, el = fit_log(dlog)
     println("# $T log fit: error ", Float64(el))
-    println("erfcinv_tail_log1p(::$T): ", show_tuple(T, Pl), " / ", show_tuple(T, Ql))
+    println("erfcinv_tail_log1p(::$T): ", show_tuple(T, Pl))
     Llo = log(big(16))
     for (n, d, Lhi) in tails
         Pt, Qt, et = fit_tail(T, n, d, Llo, Lhi)

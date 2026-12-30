@@ -173,18 +173,18 @@ end
     return k - ifelse(subnormal, oftype(k, nbits + 1), zero(k)), f
 end
 
-# log(1 + f) for √½ ≤ 1 + f ≤ √2, with a small absolute error but not a small relative one
-@inline function erfcinv_tail_log1p(f::Float64)
-    num = (7.009288620496253e-23, 0.9999999999999991, 2.4999999629641994,
-           2.2408809679030237, 0.8613215146480946, 0.1308637967156362, 0.005211642839066679)
-    den = (1.0, 2.9999999629642016, 3.407547616051598, 1.8150953350188674,
-           0.4525622496285436, 0.045014567406968534, 0.0010603616331625553)
-    return _evalpoly_split(f, num) / _evalpoly_split(f, den)
-end
+# log(1 + f) for √½ ≤ 1 + f ≤ √2, with a small absolute error but not a small relative one.
+# The first two terms are just f; the compiler removes the addition of -0.0, but not of 0.0.
+@inline erfcinv_tail_log1p(f::Float64) =
+    _estrin(f, (-0.0, 1.0, -0.49999999999994493, 0.33333333333328047, -0.2500000000182814,
+                0.20000000002494545, -0.1666666645993778, 0.14285713906602618,
+                -0.12500011218964782, 0.11111137388057465, -0.09999670200407408,
+                0.09089945550466261, -0.08338681853359162, 0.07712138602651032,
+                -0.07100124167382141, 0.06439570092656113, -0.06312780225170432,
+                0.07178028236251073, -0.06765597174750414, 0.030650549134250724))
 @inline erfcinv_tail_log1p(f::Float32) =
-    _evalpoly_split(f, (2.7756375f-8, 0.99999976f0, -0.5000092f0, 0.33336583f0,
-                        -0.24953711f0, 0.1986415f0, -0.17371032f0,
-                        0.16481218f0, -0.10079886f0))
+    _estrin(f, (-0.0f0, 1.0f0, -0.50000584f0, 0.33335263f0, -0.24961466f0, 0.19888279f0,
+                -0.17325999f0, 0.16335627f0, -0.10034585f0))
 
 # h(L) for L ≥ log(16)
 @inline function erfcinv_tail_h(L::Float64)
@@ -197,7 +197,7 @@ end
                0.24551819493844887, 0.02584031029881075, 0.001335933053291246,
                3.236168328836167e-5, 3.3196445278328225e-7, 1.1662004605324228e-9,
                8.050440323992577e-13)
-        return _evalpoly_split(L, num) / _evalpoly_split(L, den)
+        return _estrin(L, num) / _estrin(L, den)
     else
         num = (-0.7573517707682066, 0.16203248761321684, 0.04941137415571104,
                0.00252715340204943, 4.391005602686719e-5, 3.03820255309557e-7,
@@ -206,14 +206,14 @@ end
         den = (1.0, 0.4917805520331715, 0.05009403898781276, 0.0016917834765192241,
                2.263668781740823e-5, 1.2830441225243633e-7, 3.0726537043961317e-10,
                2.887896552510198e-13, 8.769941036320626e-17, 4.998053749063562e-21)
-        return _evalpoly_split(L, num) / _evalpoly_split(L, den)
+        return _estrin(L, num) / _estrin(L, den)
     end
 end
 @inline function erfcinv_tail_h(L::Float32)
     num = (-0.98557645f0, -0.17442524f0, 0.16086914f0, 0.021201424f0, 0.00046509347f0,
            1.4164189f-6)
     den = (1.0f0, 1.1270133f0, 0.26963344f0, 0.016045773f0, 0.00021731075f0, 4.1546852f-7)
-    return _evalpoly_split(L, num) / _evalpoly_split(L, den)
+    return _estrin(L, num) / _estrin(L, den)
 end
 
 _erfcinv(y::Float16) = Float16(_erfcinv(Float32(y)))

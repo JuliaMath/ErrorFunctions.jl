@@ -21,8 +21,8 @@ Maximum error in ulp:
 
 | | `Float32` | `Float64` |
 |---|---|---|
-| `erfinv` | 1.28 | 1.63 |
-| `erfcinv` | 1.39 | 1.61 |
+| `erfinv` | 1.29 | 1.62 |
+| `erfcinv` | 1.41 | 1.60 |
 
 `Float32` values are from all inputs. `Float64` values are the largest seen in more than
 10⁷ random samples per function (10⁶ per sign for `logerfc` and `logerfcx`), and except for
