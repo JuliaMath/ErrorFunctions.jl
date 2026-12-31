@@ -30,6 +30,14 @@
             end
         end
     end
+    # exp(erfcinv(x)^2) would have errors of hundreds of eps here
+    for x in (1f-30, 1e-300, prevfloat(2f0, 3), prevfloat(2.0, 3))
+        r = oftype(x, only(deriv(erfcinv, big(x))))
+        @test abs(only(deriv(erfcinv, x)) - r) <= 8 * eps(r)
+    end
+    for x in (0f0, 0.0, 2f0, 2.0)
+        @test only(deriv(erfcinv, x)) === oftype(x, -Inf)
+    end
     for T in (Float32, Float64)
         @test @inferred(deriv(faddeeva, Complex{T}(0.5, 0.25)))[1] isa Complex{T}
     end

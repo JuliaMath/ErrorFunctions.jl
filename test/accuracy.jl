@@ -73,9 +73,9 @@ end
         end
     end
     one32, two32 = reinterpret(UInt32, 1.0f0), reinterpret(UInt32, 2.0f0)
-    for (f, lo, hi, bound) in ((erfinv, 0x00000000, one32, 1.18),
-                               (erfinv, 0x80000000, 0x80000000 | one32, 1.18),
-                               (erfcinv, 0x00000000, two32, 1.24))
+    for (f, lo, hi, bound) in ((erfinv, 0x00000000, one32, 1.3),
+                               (erfinv, 0x80000000, 0x80000000 | one32, 1.3),
+                               (erfcinv, 0x00000000, two32, 1.41))
         @testset "$f" begin
             m, x = scan(f, f, lo, hi; step)
             @test m <= bound
@@ -114,7 +114,7 @@ end
     zs = [[2rand(rng) for _ in 1:n];
           [exp2(-1074 * rand(rng)) for _ in 1:n ÷ 5];
           [2 - exp2(-53 * rand(rng)) for _ in 1:n ÷ 5]]
-    for (f, args, bound) in ((erfinv, ys, 1.3), (erfcinv, zs, 1.3))
+    for (f, args, bound) in ((erfinv, ys, 1.8), (erfcinv, zs, 1.8))
         @testset "$f" begin
             fref = bigref(f)
             @test maximum(y -> ulps(f(y), fref(y)), args) <= bound

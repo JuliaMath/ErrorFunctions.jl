@@ -24,6 +24,14 @@ end
 @inline _estrin(t, t2, a, b, c, d) = muladd(t2, muladd(t, d, c), muladd(t, b, a))
 @inline _estrin(t, t2, a, b, c, d, e) = muladd(t2, _estrin(t, t2, c, d, e), muladd(t, b, a))
 
+# evalpoly(x, c) by Estrin's scheme, for any length: neighbouring terms are combined in pairs,
+# which leaves a polynomial in x² of half the length
+@inline _estrin(x, c::NTuple{1}) = c[1]
+@inline function _estrin(x, c::NTuple{N}) where {N}
+    pairs = ntuple(i -> muladd(x, c[2i], c[2i-1]), Val(N ÷ 2))
+    return _estrin(x * x, isodd(N) ? (pairs..., c[N]) : pairs)
+end
+
 pow2(::Type{Float32}, n::Integer) = reinterpret(Float32, (n % Int32 + Int32(127)) << 23)
 pow2(::Type{Float64}, n::Integer) = reinterpret(Float64, (n % Int64 + Int64(1023)) << 52)
 

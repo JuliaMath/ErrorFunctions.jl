@@ -268,3 +268,5 @@ dawson_tail(::Type{Float32}) =
 
 _erfi(x::Float16) = Float16(_erfi(Float32(x)))
 _dawson(x::Float16) = Float16(_dawson(Float32(x)))
+
+@inline _ratio(x, num, den) = @inline(evalpoly(x, num)) / @inline(evalpoly(x, den))
