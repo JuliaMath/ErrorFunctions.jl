@@ -16,6 +16,7 @@ end
             :_deriv2_x,
             :_deriv2_y,
             :_erfcx_deriv,
+            :_expmsq,
             :Dual,
             :Partials,
             :EnzymeRules,

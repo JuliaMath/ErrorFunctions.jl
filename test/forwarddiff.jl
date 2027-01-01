@@ -49,8 +49,9 @@
         for (f, x) in (
             (erf, 1.2), (erfc, 1.2), (erfcx, 2.5), (erfcx, 1e8), (erfi, 1.1),
             (dawson, 1.5), (dawson, 1e8), (dawson, -1e8), (erfinv, 0.6), (erfinv, 0.8),
-            (erfcinv, 0.05), (logerfc, -1.2), (logerfc, 2.5), (logerfcx, -1.2),
-            (logerfcx, 2.5), (logerfcx, 1e8), (logerfcx, 1e10),
+            (erfcinv, 0.05), (erfcinv, prevfloat(1.0)), (erfcinv, 1.0), (erfcinv, nextfloat(1.0)),
+            (logerfc, -1.2), (logerfc, 2.5), (logerfcx, -1.2), (logerfcx, 2.5),
+            (logerfcx, 1e8), (logerfcx, 1e10),
         )
             xb = big(x)
             h = max(abs(xb), one(xb)) * big(2.0)^(-128)
@@ -67,6 +68,10 @@
         @test ForwardDiff.derivative(t -> ForwardDiff.derivative(erfcx, t), big(2.5)) isa BigFloat
         @test ForwardDiff.derivative(t -> ForwardDiff.derivative(dawson, t), big(2.5)) isa BigFloat
     end
+
+    # The inner partial vanishes at the origin, but its outer derivative is one.
+    H = ForwardDiff.hessian(v -> erf(v[1] * v[2]), [0.0, 0.0])
+    @test H ≈ (2 / sqrt(π)) * [0 1; 1 0]
 
     # Strong zero: a zero partial multiplied by an infinite derivative remains zero
     for (f, x) in ((erfinv, 1.0), (erfinv, -1.0), (erfcinv, 0.0), (erfcinv, 2.0))
@@ -92,6 +97,30 @@
         @test isapprox(H[1, 1], -H[2, 2]; atol = 1e-10, rtol = 1e-10)
         @test isapprox(H[1, 2], H[2, 1]; atol = 1e-10, rtol = 1e-10)
     end
+
+    # The ODEs cancel in the algebraic tails. On the lower diagonal the
+    # exponential term in faddeeva and dawson (and erfcx on the left) matters.
+    setprecision(BigFloat, 256) do
+        h = big(2.0)^(-64)
+        for f in (faddeeva, erfcx, dawson), T in (Float32, Float64),
+            z in (12.0 - 1im, 1e4 + 0im, 1e6 + 1im, -12.0 - 12im, -1e9 - 1e9im,
+                  complex(1f4, -prevfloat(1f4)), 1e6 - 999999.99998im)
+            zt = Complex{T}(z)
+            zb = big(zt)
+            fp, fm = f(zb + h), f(zb - h)
+            ref = (fp - fm) / (2h)
+            ref2 = (fp - 2 * f(zb) + fm) / h^2
+            df(t) = ForwardDiff.derivative(u -> f(zt + u), t)
+            d = df(zero(T))
+            @test d isa Complex{T}
+            @test d ≈ ref rtol = 12 * eps(T)
+            @test ForwardDiff.derivative(df, zero(T)) ≈ ref2 rtol = 32 * eps(T)
+        end
+    end
+    @test real(ForwardDiff.derivative(faddeeva, 10.0)) ≈ -20 * exp(-100)
+    @test ForwardDiff.derivative(faddeeva, 1e9) ≈ -im / (sqrt(π) * 1e18) rtol = 4 * eps()
+    H = ForwardDiff.hessian(v -> real(faddeeva(complex(v[1], v[2]))), [1e9, 0.0])
+    @test H[1, 2] ≈ H[2, 1] ≈ -2 / (sqrt(π) * 1e27)
 
     # Binary erf and logerf: same tag, one plain argument, nested tags, close-pair Hessians,
     # domain error, and unordered tags

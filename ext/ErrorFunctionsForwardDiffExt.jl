@@ -3,12 +3,18 @@ module ErrorFunctionsForwardDiffExt
 import ErrorFunctions
 using ErrorFunctions: erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc,
     logerfcx, logerf, _deriv1, _deriv2, _deriv2_x, _deriv2_y
-import ErrorFunctions: _dawson_deriv, _erfcx_deriv
+import ErrorFunctions: _dawson_deriv, _erfcx_deriv, _expmsq
 import ForwardDiff
 using ForwardDiff: Dual, Partials
 
-# A zero directional component contributes zero even when the derivative is infinite.
-@inline _mul_partial(dy::A, t::B) where {A,B} = iszero(t) ? zero(promote_type(A, B)) : dy * t
+# ForwardDiff 0.10 tests only the value of a Dual for zero, ignoring nested partials.
+@inline _zero_partial(t) = iszero(t)
+@inline _zero_partial(t::Dual) =
+    _zero_partial(ForwardDiff.value(t)) && all(_zero_partial, ForwardDiff.partials(t))
+
+# Only suppress 0 * Inf or 0 * NaN. A finite product can carry a derivative even at t = 0.
+@inline _mul_partial(dy::A, t::B) where {A,B} =
+    !isfinite(dy) && _zero_partial(t) ? zero(promote_type(A, B)) : dy * t
 @inline _scale_partials(dy, p::Partials{N}) where {N} =
     Partials(ntuple(i -> _mul_partial(dy, p[i]), Val(N)))
 @inline _scale_partials(dy::A, ::Partials{0,B}) where {A,B} =
@@ -92,6 +98,7 @@ ErrorFunctions.erfcinv(d::Dual) = _unary_dual(erfcinv, d)
 ErrorFunctions.logerfc(d::Dual) = _unary_dual(logerfc, d)
 ErrorFunctions.logerfcx(d::Dual) = _unary_dual(logerfcx, d)
 
+_expmsq(z::Complex{<:Dual}) = _complex_dual(_expmsq, z)
 ErrorFunctions.erf(z::Complex{Dual{T,V,N}}) where {T,V,N} = _complex_dual(erf, z)
 ErrorFunctions.erfc(z::Complex{Dual{T,V,N}}) where {T,V,N} = _complex_dual(erfc, z)
 ErrorFunctions.erfcx(z::Complex{Dual{T,V,N}}) where {T,V,N} = _complex_dual(erfcx, z)

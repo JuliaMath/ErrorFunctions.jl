@@ -43,6 +43,21 @@
                 @test fwd ≈ ref rtol = 4 * eps(typeof(x))
             end
 
+            # Reverse over ForwardDiff must differentiate the partials of the Dual.
+            for f in (erf, erfcx, logerfc, erfinv, u -> logerf(u, 2.0),
+                      u -> real(faddeeva(complex(u, 0.5))))
+                df(x) = ForwardDiff.derivative(f, x)
+                rev = Enzyme.autodiff(Enzyme.Reverse, df, Enzyme.Active, Enzyme.Active(0.7))[1][1]
+                @test rev ≈ ForwardDiff.derivative(df, 0.7) rtol = 1e-12
+            end
+            at_origin(y) = ForwardDiff.derivative(t -> erf(y * t), 0.0)
+            @test Enzyme.autodiff(Enzyme.Reverse, at_origin, Enzyme.Active, Enzyme.Active(0.0))[1][1] ≈
+                  2 / sqrt(π)
+
+            # Forward over reverse at the symmetry point of erfcinv.
+            dinv(x) = Enzyme.autodiff(Enzyme.Reverse, erfcinv, Enzyme.Active, Enzyme.Active(x))[1][1]
+            @test iszero(Enzyme.autodiff(Enzyme.Forward, dinv, Enzyme.Duplicated(1.0, 1.0))[1])
+
             # faddeeva on real input
             for g in (x -> real(faddeeva(x)), x -> imag(faddeeva(x)))
                 ref = ForwardDiff.derivative(g, 0.8)

@@ -3,6 +3,17 @@
 # exp(s·x²) for s = ±1. The rounding error of x² is magnified by x² in exp, so x² is split
 # into hi + lo exactly and exp(s·lo) ≈ 1 + s·lo.
 _exp_x2(x::Number, s) = exp(s * x^2)
+_exp_x2(z::Complex, s) = _expmsq(s < 0 ? z : im * z)
+
+# Keep the split square and phase through nested differentiation. In particular,
+# complex ^2 and exp can both lose partials on the axes with ForwardDiff 0.10.
+_expmsq(z::Complex{T}) where {T<:Union{Float32,Float64}} = _expmsq_mul(z, one(z))
+_expmsq(z::Complex{Float16}) = Complex{Float16}(_expmsq(Complex{Float32}(z)))
+function _expmsq(z::Complex{BigFloat})
+    (iszero(z) || !isfinite(z)) && return exp(-z * z)
+    return _bigfloat_eval(t -> _expmsq_mul(t, one(t)), z)
+end
+_deriv1(::typeof(_expmsq), z::Complex, Ω) = -2 * (z * Ω)
 
 function _exp_x2(x::AbstractFloat, s)
     hi = x * x
@@ -19,8 +30,7 @@ _deriv1(f::Union{typeof(erf),typeof(erfc),typeof(erfi),typeof(logerfc)}, x, _) =
 
 _deriv1(::typeof(erfcx), x::Number, Ω) = _erfcx_deriv(float(x), Ω)
 _deriv1(::typeof(dawson), x::Number, Ω) = _dawson_deriv(float(x), Ω)
-_deriv1(::typeof(faddeeva), z::Number, Ω) =
-    isinf(z) && iszero(Ω) ? -zero(Ω) : 2 * (im * oftype(real(Ω), invsqrtπ) - z * Ω)
+_deriv1(::typeof(faddeeva), z::Number, Ω) = _faddeeva_deriv(complex(float(z)), Ω)
 _deriv1(::typeof(erfcinv), x::Real, Ω) = _erfcinv_deriv(x, Ω)
 _deriv1(::typeof(erfinv), x::Real, Ω) = _erfinv_deriv(x, Ω)
 _deriv1(::typeof(logerfcx), x::Real, Ω) = _logerfcx_deriv(x, Ω)
@@ -33,21 +43,53 @@ _deriv2_y(::typeof(erf), ::Real, y::Real) = _deriv1(erf, y)
 _deriv2_x(::typeof(logerf), x::Real, y::Real) = first(_logerf_deriv(x, y))
 _deriv2_y(::typeof(logerf), x::Real, y::Real) = last(_logerf_deriv(x, y))
 
-# -√π/2·exp(Ω²). exp would magnify the error of Ω by 2Ω², so this uses exp(Ω²) = erfcx(|Ω|)/z
-# with z = erfc(|Ω|), which is x or 2 - x.
+# In the algebraic tail, z·w(z) ~ i/√π·(1 + S) and 2z·dawson(z) ~ 1 + S.
+# Sum S directly, relative to its first term, instead of subtracting the leading 1.
+function _deriv_tail(z::Complex{T}) where {T}
+    u = inv(z)
+    v = u * u / 2     # ^2 can treat Complex{Dual} on the real axis as real
+    return _double_factorial_series(v, eps(T) * abs(v))
+end
+
+function _faddeeva_deriv(z::Complex{T}, w) where {T}
+    isinf(z) && iszero(w) && return -zero(w)
+    x, y = reim(z)
+    if abs2(z) > precision(T) + 16 && (y >= 0 || abs(x) >= abs(y))
+        d = -2 * T(invsqrtπ) * im * _deriv_tail(z)
+        # w(z) = 2exp(-z²) - w(-z) below the real axis.
+        y < 0 && return d - 4 * (z * _expmsq(z))
+        # On the real axis the exponentially small real component is still resolvable.
+        return iszero(y) ? d - 2 * (x * _exp_x2(x, -1)) : d
+    end
+    return 2 * (im * T(invsqrtπ) - z * w)
+end
+
+_erfcx_deriv(z::Complex, E) = im * _faddeeva_deriv(im * z, E)
+
+function _dawson_deriv(z::Complex{T}, D) where {T}
+    isinf(z) && iszero(D) && return -zero(D)
+    x, y = reim(z)
+    if abs2(z) > precision(T) + 16 && abs(x) >= abs(y)
+        d = -_deriv_tail(z)
+        # dawson(z) = i√π/2·(exp(-z²) - w(z)) and dawson is odd.
+        return iszero(y) ? d : d - im * copysign(T(sqrtπ), y) * (z * _expmsq(z))
+    end
+    return muladd(-2z, D, one(D))
+end
+
+# Near x = 1 use the smooth exponential directly: differentiating min(x, 2 - x)
+# and abs(Ω) at their common kink can give inconsistent one-sided derivatives.
+# In the tails exp would magnify the error of Ω by 2Ω², so use erfcx(|Ω|)/erfc(|Ω|).
 function _erfcinv_deriv(x::Real, Ω)
     xf = float(x)
     z = min(xf, 2 - xf)
+    z >= oftype(z, 0.5) && return -(sqrtπ * (_exp_x2(Ω, 1) / 2))
     iszero(z) && return oftype(Ω, -Inf)
     return -((sqrtπ * erfcx(abs(Ω)) / 2) / z)
 end
 
-# For |x| > 1/2, 1 - |x| = erfc(|Ω|) is exact and avoids magnifying the error of Ω in exp(Ω²).
-function _erfinv_deriv(x::Real, Ω)
-    ax = abs(float(x))
-    ax > oftype(ax, 0.5) && return -_erfcinv_deriv(one(ax) - ax, Ω)
-    return sqrtπ * (_exp_x2(Ω, 1) / 2)
-end
+# For |x| > 1/2, 1 - |x| = erfc(|Ω|) is exact.
+_erfinv_deriv(x::Real, Ω) = -_erfcinv_deriv(1 - abs(float(x)), Ω)
 
 # logerfcx'(x) = 2x - 2/(√π·erfcx(x)) cancels for large x > 0, where erfcx'(x)/erfcx(x)
 # (or its asymptotic limit -1/x once 1/x² ≪ eps) is used instead

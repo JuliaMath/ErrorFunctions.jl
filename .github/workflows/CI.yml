@@ -90,6 +90,8 @@ jobs:
             proj = TOML.parsefile(joinpath(root, "Project.toml"))
             deps = sort!(union(proj["targets"]["test"], ["Enzyme", "Mooncake"]))
             compat = proj["compat"]
+            # Exercise both supported ForwardDiff lines in the mixed-mode tests.
+            compat["ForwardDiff"] = VERSION < v"1.11" ? "0.10" : "1"
             Pkg.activate(; temp = true)
             Pkg.develop(; path = root)
             Pkg.add([

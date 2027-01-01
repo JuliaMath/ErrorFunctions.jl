@@ -29,8 +29,7 @@ function _bigfloat_expsq_integral(x)
 end
 
 # Σₖ (2k-1)!!·vᵏ for k ≥ 1 (DLMF 7.12.1), an asymptotic series only usable for small v
-function _double_factorial_series(v)
-    ϵ = eps(BigFloat)
+function _double_factorial_series(v, ϵ = eps(BigFloat))
     k = 1
     s = w = v
     while abs(w) > ϵ
