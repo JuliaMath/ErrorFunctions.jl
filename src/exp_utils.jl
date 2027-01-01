@@ -133,7 +133,16 @@ end
     # exp(r) underflows to zero for r < -746; the phase may then be infinite or NaN
     r < -746 && isfinite(v) && return zero(v)
     s, c = _sincos(p)
-    uv = Complex(fma(-pl, s, c), fma(pl, c, s)) * v
+    # Near the diagonals exp(-z²) can be significant even when the errors of
+    # the squared terms and phase are too large for first-order corrections.
+    phase = if max(abs(rl), abs(pl)) > sqrt(eps(T))
+        r, rl = two_sum(r, rl)
+        sl, cl = _sincos(pl)
+        Complex(c, s) * Complex(cl, sl)
+    else
+        Complex(fma(-pl, s, c), fma(pl, c, s))
+    end
+    uv = phase * v
     return _exp_mul(r, rl, uv)
 end
 
