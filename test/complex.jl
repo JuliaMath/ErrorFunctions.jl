@@ -17,6 +17,11 @@ const CFUNS = (erf, erfc, erfcx, erfi, dawson, faddeeva)
     @test faddeeva(1.0f0) isa ComplexF32
     @test faddeeva(1) == faddeeva(1.0 + 0im)
     @test faddeeva(1.0) ≈ complex(exp(-1.0), 2 / sqrt(π) * dawson(1.0)) rtol = 2 * eps()
+    # Near the lower diagonal both the phase and the difference of squares
+    # can have large rounding errors even when exp(-z²) is of order one.
+    for z in (1f9 - 1f9im, complex(1f4, -prevfloat(1f4)), complex(1e10 + 1, -1e10 - 1))
+        @test faddeeva(z) ≈ w_big(z, 160) rtol = 8 * eps(real(typeof(z)))
+    end
     @test faddeeva(missing) === missing
 end
 

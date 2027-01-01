@@ -91,11 +91,12 @@ julia> setprecision(BigFloat, 128) do
 
 ## Automatic differentiation
 
-Loading [ChainRulesCore](https://github.com/JuliaDiff/ChainRulesCore.jl) activates a
-package extension with derivative rules for all functions except `logerf`, for use with
-ChainRules-based tools such as [Zygote](https://github.com/FluxML/Zygote.jl).
-Dual-number types such as ForwardDiff's `Dual` are not supported: a `Dual` argument
-throws a `MethodError`.
+Package extensions provide derivative rules for all exported functions when any of
+[ChainRulesCore](https://github.com/JuliaDiff/ChainRulesCore.jl) (for ChainRules-based tools
+such as [Zygote](https://github.com/FluxML/Zygote.jl)),
+[ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl),
+[EnzymeCore](https://github.com/EnzymeAD/Enzyme.jl) (for Enzyme) or
+[Mooncake](https://github.com/chalk-lab/Mooncake.jl) are loaded.
 
 ## GPUs
 
