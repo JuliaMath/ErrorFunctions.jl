@@ -85,15 +85,20 @@ jobs:
       - name: Run tests with Enzyme and Mooncake
         run: |
           julia --color=yes -e '
-            import Pkg
+            import Pkg, TOML
+            root = pwd()
+            proj = TOML.parsefile(joinpath(root, "Project.toml"))
+            deps = sort!(union(proj["targets"]["test"], ["Enzyme", "Mooncake"]))
+            compat = proj["compat"]
             Pkg.activate(; temp = true)
-            Pkg.develop(; path = pwd())
+            Pkg.develop(; path = root)
             Pkg.add([
-              "Aqua", "ChainRulesCore", "ChainRulesTestUtils", "Enzyme", "EnzymeCore",
-              "ExplicitImports", "ForwardDiff", "Mooncake", "OpenLibm_jll",
-              "OpenSpecFun_jll", "Random", "Test",
+              Pkg.PackageSpec(;
+                name,
+                version = haskey(compat, name) ? Pkg.Versions.semver_spec(compat[name]) : Pkg.Types.VersionSpec(),
+              ) for name in deps
             ])
-            run(`$(Base.julia_cmd()) --project=$(Base.active_project()) --check-bounds=yes --inline=yes --code-coverage=@$(pwd()) test/runtests.jl`)
+            run(`$(Base.julia_cmd()) --project=$(Base.active_project()) --check-bounds=yes --inline=yes --code-coverage=@$(root) test/runtests.jl`)
           '
       - uses: julia-actions/julia-processcoverage@v1
       - uses: codecov/codecov-action@v7

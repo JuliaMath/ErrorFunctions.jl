@@ -5,7 +5,7 @@ using ErrorFunctions: erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv,
     logerfcx, logerf, _deriv1, _deriv2
 
 EnzymeRules.@easy_rule(erf(x::Number), (_deriv1(erf, x),))
-EnzymeRules.@easy_rule(erf(x::Real, y::Real), @setup(d = _deriv2(erf, x, y)), (d[1], d[2]))
+EnzymeRules.@easy_rule(erf(x::Real, y::Real), (_deriv1(erfc, x), _deriv1(erf, y)))
 EnzymeRules.@easy_rule(erfc(x::Number), (_deriv1(erfc, x),))
 EnzymeRules.@easy_rule(erfcx(x::Number), (_deriv1(erfcx, x, Ω),))
 EnzymeRules.@easy_rule(erfi(x::Number), (_deriv1(erfi, x),))

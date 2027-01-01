@@ -80,6 +80,12 @@
                 @test Enzyme.autodiff(Enzyme.Forward, f, Enzyme.Duplicated(a, 1.0), Enzyme.Const(b))[1] ≈ ra rtol = 1e-12
                 @test Enzyme.autodiff(Enzyme.Forward, f, Enzyme.Const(a), Enzyme.Duplicated(b, 1.0))[1] ≈ rb rtol = 1e-12
             end
+            @test_throws DomainError Enzyme.autodiff(
+                Enzyme.Reverse, logerf, Enzyme.Active, Enzyme.Active(2.0), Enzyme.Active(1.0)
+            )
+            @test_throws DomainError Enzyme.autodiff(
+                Enzyme.Reverse, logerf, Enzyme.Active, Enzyme.Active(28.5), Enzyme.Active(28.0)
+            )
         end
     end
 end

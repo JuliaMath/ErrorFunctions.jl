@@ -1,5 +1,6 @@
 @testset "Aqua" begin
     Aqua.test_all(ErrorFunctions)
+    @test isempty(Test.detect_ambiguities(ErrorFunctions))
 end
 
 @testset "ExplicitImports" begin
@@ -9,13 +10,16 @@ end
         ErrorFunctions;
         ignore = (
             :rounding_raw,
+            :_dawson_deriv,
             :_deriv1,
             :_deriv2,
             :_deriv2_x,
             :_deriv2_y,
+            :_erfcx_deriv,
             :Dual,
             :Partials,
             :EnzymeRules,
+            :BitInteger,
             :IEEEFloat,
             :DefaultCtx,
             :FloatOrComplex,
@@ -34,7 +38,6 @@ end
             :≺,
             Symbol("@easy_rule"),
             Symbol("@from_chainrules"),
-            Symbol("@from_rrule"),
             :Nfwd,
         ),
     ) === nothing

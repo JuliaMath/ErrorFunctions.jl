@@ -3,6 +3,7 @@ module ErrorFunctionsForwardDiffExt
 import ErrorFunctions
 using ErrorFunctions: erf, erfc, erfcx, erfi, dawson, faddeeva, erfinv, erfcinv, logerfc,
     logerfcx, logerf, _deriv1, _deriv2, _deriv2_x, _deriv2_y
+import ErrorFunctions: _dawson_deriv, _erfcx_deriv
 import ForwardDiff
 using ForwardDiff: Dual, Partials
 
@@ -10,6 +11,29 @@ using ForwardDiff: Dual, Partials
 @inline _mul_partial(dy::A, t::B) where {A,B} = iszero(t) ? zero(promote_type(A, B)) : dy * t
 @inline _scale_partials(dy, p::Partials{N}) where {N} =
     Partials(ntuple(i -> _mul_partial(dy, p[i]), Val(N)))
+@inline _scale_partials(dy::A, ::Partials{0,B}) where {A,B} =
+    Partials{0,promote_type(A, B)}(())
+
+# Route higher-order Duals through the cancellation-free Float32/Float64 tail kernels.
+_poly_float(::Type) = nothing
+_poly_float(::Type{Float16}) = Float32
+_poly_float(::Type{Float32}) = Float32
+_poly_float(::Type{Float64}) = Float64
+_poly_float(::Type{Dual{T,V,N}}) where {T,V,N} = _poly_float(V)
+
+function _erfcx_deriv(x::D, E::D) where {D<:Dual}
+    F = _poly_float(D)
+    F === nothing && return invoke(_erfcx_deriv, Tuple{Number,Any}, x, E)
+    DF = promote_type(D, F)
+    return convert(D, _erfcx_deriv(convert(DF, x), convert(DF, E), F))
+end
+
+function _dawson_deriv(x::D, y::D) where {D<:Dual}
+    F = _poly_float(D)
+    F === nothing && return invoke(_dawson_deriv, Tuple{Number,Any}, x, y)
+    DF = promote_type(D, F)
+    return convert(D, _dawson_deriv(convert(DF, x), convert(DF, y), F))
+end
 
 @inline function _unary_dual(f::F, d::Dual{T}) where {F,T}
     x = ForwardDiff.value(d)

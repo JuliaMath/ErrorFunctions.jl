@@ -80,12 +80,13 @@ end
 # more and more, so the tail form 2a·dawson(a) = 1 + t·P(t) of `_dawson_parts` gives
 # dawson'(x) = -t·P(t) directly.
 _dawson_deriv(x::Number, D) = isinf(x) && iszero(D) ? -zero(D) : muladd(-2x, D, one(D))
+_dawson_deriv(x::T, D::T) where {T<:Union{Float32,Float64}} = _dawson_deriv(x, D, T)
 
-function _dawson_deriv(x::T, D::T) where {T<:Union{Float32,Float64}}
+function _dawson_deriv(x::T, D::T, ::Type{F}) where {T<:Real,F<:Union{Float32,Float64}}
     a = abs(x)
     a < 6 && return muladd(-2x, D, one(T))
     t = inv(a)^2
-    return -t * @inline(evalpoly(t, dawson_tail(T)))
+    return -t * @inline(evalpoly(t, dawson_tail(F)))
 end
 
 _dawson_deriv(x::Float16, D::Float16) = Float16(_dawson_deriv(Float32(x), Float32(D)))

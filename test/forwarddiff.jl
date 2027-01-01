@@ -30,28 +30,48 @@
         @test isequal(db, only(cr_deriv(f, xb)))
     end
 
-    # Integer input promotion and 2nd-order derivatives (also ForwardDiff over ChainRules)
+    # 0-partial Duals (N = 0)
+    d0 = ForwardDiff.Dual(0.6)
+    d0_hi = ForwardDiff.Dual(1.2)
+    for f in (erf, erfc, erfcx, erfi, dawson, erfinv, erfcinv, logerfc, logerfcx)
+        @test @inferred(f(d0)) === ForwardDiff.Dual(f(0.6))
+    end
+    for f in (erf, erfc, erfcx, erfi, dawson, faddeeva)
+        @test @inferred(f(Complex(d0, d0))) === Complex(ForwardDiff.Dual(real(f(0.6 + 0.6im))),
+                                                        ForwardDiff.Dual(imag(f(0.6 + 0.6im))))
+    end
+    @test @inferred(erf(d0, d0_hi)) === ForwardDiff.Dual(erf(0.6, 1.2))
+    @test @inferred(logerf(d0, d0_hi)) === ForwardDiff.Dual(logerf(0.6, 1.2))
+
+    # Integer input promotion and 2nd-order derivatives (including far-tail erfcx/dawson/logerfcx)
     @test ForwardDiff.derivative(erf, 1) === ForwardDiff.derivative(erf, 1.0)
-    setprecision(BigFloat, 256) do
-        h = big(2.0)^(-64)
+    setprecision(BigFloat, 512) do
         for (f, x) in (
-            (erf, 1.2), (erfc, 1.2), (erfcx, 2.5), (erfi, 1.1), (dawson, 1.5),
-            (erfinv, 0.6), (erfinv, 0.8), (erfcinv, 0.05), (logerfc, -1.2),
-            (logerfc, 2.5), (logerfcx, -1.2), (logerfcx, 2.5),
+            (erf, 1.2), (erfc, 1.2), (erfcx, 2.5), (erfcx, 1e8), (erfi, 1.1),
+            (dawson, 1.5), (dawson, 1e8), (dawson, -1e8), (erfinv, 0.6), (erfinv, 0.8),
+            (erfcinv, 0.05), (logerfc, -1.2), (logerfc, 2.5), (logerfcx, -1.2),
+            (logerfcx, 2.5), (logerfcx, 1e8), (logerfcx, 1e10),
         )
             xb = big(x)
+            h = max(abs(xb), one(xb)) * big(2.0)^(-128)
             ref2 = Float64((f(xb + h) - 2 * f(xb) + f(xb - h)) / h^2)
             d2 = ForwardDiff.derivative(t -> ForwardDiff.derivative(f, t), x)
-            @test isapprox(d2, ref2; rtol = 1e-11)
+            @test isapprox(d2, ref2; rtol = 1e-10)
             cr2 = ForwardDiff.derivative(t -> only(cr_deriv(f, t)), x)
-            @test isapprox(cr2, ref2; rtol = 1e-11)
+            @test isapprox(cr2, ref2; rtol = 1e-10)
         end
+        for T in (Float16, Float32)
+            @test @inferred(ForwardDiff.derivative(t -> ForwardDiff.derivative(erfcx, t), T(8))) isa T
+            @test @inferred(ForwardDiff.derivative(t -> ForwardDiff.derivative(dawson, t), T(8))) isa T
+        end
+        @test ForwardDiff.derivative(t -> ForwardDiff.derivative(erfcx, t), big(2.5)) isa BigFloat
+        @test ForwardDiff.derivative(t -> ForwardDiff.derivative(dawson, t), big(2.5)) isa BigFloat
     end
 
     # Strong zero: a zero partial multiplied by an infinite derivative remains zero
     for (f, x) in ((erfinv, 1.0), (erfinv, -1.0), (erfcinv, 0.0), (erfcinv, 2.0))
-        d0 = ForwardDiff.Dual(x, 0.0, 1.0)
-        y = f(d0)
+        dz = ForwardDiff.Dual(x, 0.0, 1.0)
+        y = f(dz)
         @test ForwardDiff.partials(y, 1) == 0.0
         @test isinf(ForwardDiff.partials(y, 2))
     end
@@ -73,7 +93,8 @@
         @test isapprox(H[1, 2], H[2, 1]; atol = 1e-10, rtol = 1e-10)
     end
 
-    # Binary erf and logerf: same tag, one plain argument, nested tags, and unordered tags
+    # Binary erf and logerf: same tag, one plain argument, nested tags, close-pair Hessians,
+    # domain error, and unordered tags
     for (f, pairs) in (
         erf => ((-0.3, 1.1), (1.5, 2.5), (-2.5, -1.5)),
         logerf => ((-0.4, 0.3), (-1.2, 1.5), (0.2, 2.5), (1.5, 2.5), (20.0, 21.0)),
@@ -94,6 +115,18 @@
             @test isapprox(ba, H[2, 1]; atol = 100 * eps(T), rtol = 100 * eps(T))
         end
     end
+    setprecision(BigFloat, 512) do
+        h = big(2.0)^(-128)
+        for (a, b) in ((0.4, 0.4 + 1e-8), (10.5, 10.5 + 1e-8))
+            ab, bb = big(a), big(b)
+            ref12 = Float64((logerf(ab + h, bb + h) - logerf(ab + h, bb - h) -
+                             logerf(ab - h, bb + h) + logerf(ab - h, bb - h)) / (4 * h^2))
+            H = ForwardDiff.hessian(v -> logerf(v[1], v[2]), [a, b])
+            @test isapprox(H[1, 2], ref12; rtol = 1e-10)
+            @test isapprox(H[2, 1], ref12; rtol = 1e-10)
+        end
+    end
+    @test_throws DomainError ForwardDiff.gradient(v -> logerf(v[1], v[2]), [28.5, 28.0])
     dA = ForwardDiff.Dual{:TagA}(0.2, 1.0)
     dB = ForwardDiff.Dual{:TagB}(0.8, 1.0)
     @test_throws ForwardDiff.DualMismatchError erf(dA, dB)

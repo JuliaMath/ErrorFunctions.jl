@@ -19,7 +19,8 @@ _deriv1(f::Union{typeof(erf),typeof(erfc),typeof(erfi),typeof(logerfc)}, x, _) =
 
 _deriv1(::typeof(erfcx), x::Number, Ω) = _erfcx_deriv(float(x), Ω)
 _deriv1(::typeof(dawson), x::Number, Ω) = _dawson_deriv(float(x), Ω)
-_deriv1(::typeof(faddeeva), z::Number, Ω) = 2 * (im * oftype(real(Ω), invsqrtπ) - z * Ω)
+_deriv1(::typeof(faddeeva), z::Number, Ω) =
+    isinf(z) && iszero(Ω) ? -zero(Ω) : 2 * (im * oftype(real(Ω), invsqrtπ) - z * Ω)
 _deriv1(::typeof(erfcinv), x::Real, Ω) = _erfcinv_deriv(x, Ω)
 _deriv1(::typeof(erfinv), x::Real, Ω) = _erfinv_deriv(x, Ω)
 _deriv1(::typeof(logerfcx), x::Real, Ω) = _logerfcx_deriv(x, Ω)
@@ -38,7 +39,7 @@ function _erfcinv_deriv(x::Real, Ω)
     xf = float(x)
     z = min(xf, 2 - xf)
     iszero(z) && return oftype(Ω, -Inf)
-    return -(sqrtπ * (erfcx(abs(Ω)) / z) / 2)
+    return -((sqrtπ * erfcx(abs(Ω)) / 2) / z)
 end
 
 # For |x| > 1/2, 1 - |x| = erfc(|Ω|) is exact and avoids magnifying the error of Ω in exp(Ω²).
@@ -48,13 +49,17 @@ function _erfinv_deriv(x::Real, Ω)
     return sqrtπ * (_exp_x2(Ω, 1) / 2)
 end
 
-# logerfcx'(x) = 2x - 2/(√π·erfcx(x)) cancels for large x > 0, where erfcx'(x)/erfcx(x) is
-# used instead
+# logerfcx'(x) = 2x - 2/(√π·erfcx(x)) cancels for large x > 0, where erfcx'(x)/erfcx(x)
+# (or its asymptotic limit -1/x once 1/x² ≪ eps) is used instead
 function _logerfcx_deriv(x::Real, Ω)
     xf = float(x)
     xf < zero(xf) && return 2 * muladd(-exp(-Ω), invsqrtπ, xf)
+    return _logerfcx_deriv_pos(xf)
+end
+
+function _logerfcx_deriv_pos(xf::Real)
+    xf > 4 / sqrt(eps(one(xf))) && return -inv(xf)
     E = erfcx(xf)
-    iszero(E) && return -zero(xf)
     return _erfcx_deriv(xf, E) / E
 end
 
@@ -70,6 +75,7 @@ _logerf_deriv_promoted(a::Float16, b::Float16) =
     Float16.(_logerf_deriv_promoted(Float32(a), Float32(b)))
 
 function _logerf_deriv_promoted(a::T, b::T) where {T<:Real}
+    a > b && throw(DomainError((a, b), "`a` cannot be greater than `b`."))
     if a < zero(T) && b < zero(T)
         du, dv = _logerf_deriv_pos(-b, -a)
         return (-dv, -du)
@@ -77,10 +83,18 @@ function _logerf_deriv_promoted(a::T, b::T) where {T<:Real}
         return _logerf_deriv_pos(a, b)
     elseif a == b
         return (oftype(a, -Inf), oftype(b, Inf))
-    else
-        E = erf(a, b)
-        return (-_deriv1(erf, a) / E, _deriv1(erf, b) / E)
     end
+    h = b - a
+    h < 3 * cbrt(sqrt(eps(one(a)))) && return _logerf_deriv_gauss(a, b, h)
+    E = erf(a, b)
+    return (-_deriv1(erf, a) / E, _deriv1(erf, b) / E)
+end
+
+function _logerf_deriv_gauss(a::T, b::T, h::T) where {T<:Real}
+    m = a + h / 2
+    s = (h / 2) * sqrt(oftype(m, 3) / 5)
+    I = (5 * (_exp_x2(m - s, -1) + _exp_x2(m + s, -1)) + 8 * _exp_x2(m, -1)) / 18
+    return (-(_exp_x2(a, -1) / I) / h, (_exp_x2(b, -1) / I) / h)
 end
 
 # Partials of log(erfc(a) - erfc(b)) for 0 < a ≤ b. With Δ = log(erfc(b)/erfc(a)) < 0,
@@ -90,9 +104,13 @@ function _logerf_deriv_pos(a::T, b::T) where {T<:Real}
     if a == b
         isinf(a) && return (oftype(a, NaN), oftype(b, NaN))
         return (oftype(a, -Inf), oftype(b, Inf))
-    elseif a < oftype(a, 0.5) && b <= one(b)
-        E = erf(a, b)
-        return (-_deriv1(erf, a) / E, _deriv1(erf, b) / E)
+    elseif a < oftype(a, 0.5)
+        h = b - a
+        h < 3 * cbrt(sqrt(eps(one(a)))) && return _logerf_deriv_gauss(a, b, h)
+        if b <= one(b)
+            E = erf(a, b)
+            return (-_deriv1(erf, a) / E, _deriv1(erf, b) / E)
+        end
     end
     ea = erfcx(a)
     isinf(b) && return (-2 * (invsqrtπ / ea), zero(b))
@@ -102,19 +120,15 @@ function _logerf_deriv_pos(a::T, b::T) where {T<:Real}
     return (-2 * (invsqrtπ / (ea * d)), 2 * (exp(Δ) * invsqrtπ / (eb * d)))
 end
 
-_logerf_tail_delta(a::Real, b::Real, ea, eb) = muladd(a - b, a + b, log(eb / ea))
-
-function _logerf_tail_delta(a::T, b::T, ea::T, eb::T) where {T<:AbstractFloat}
+function _logerf_tail_delta(a::T, b::T, ea::T, eb::T) where {T<:Real}
     h = b - a
-    m = (a + b) / 2
+    m = a + h / 2
     # When b - a is small, log(eb / ea) loses precision; integrate logerfcx' by 3-point Gauss.
-    dlog = if h < 4 * cbrt(sqrt(eps(T))) * m
-        s = (h / 2) * sqrt(T(3) / 5)
-        x1, x2 = m - s, m + s
-        e1, em, e2 = erfcx(x1), erfcx(m), erfcx(x2)
-        g1 = _erfcx_deriv(x1, e1) / e1
-        gm = _erfcx_deriv(m, em) / em
-        g2 = _erfcx_deriv(x2, e2) / e2
+    dlog = if h < 4 * cbrt(sqrt(eps(one(a)))) * m
+        s = (h / 2) * sqrt(oftype(m, 3) / 5)
+        g1 = _logerfcx_deriv_pos(m - s)
+        gm = _logerfcx_deriv_pos(m)
+        g2 = _logerfcx_deriv_pos(m + s)
         h * (5 * (g1 + g2) + 8 * gm) / 18
     else
         log(eb / ea)
