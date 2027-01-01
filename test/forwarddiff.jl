@@ -79,9 +79,16 @@
         y = f(dz)
         @test ForwardDiff.partials(y, 1) == 0.0
         @test isinf(ForwardDiff.partials(y, 2))
+        # The second variable is absent, so its derivative stays zero under nesting.
+        H = ForwardDiff.hessian(v -> f(v[1]), [x, 0.0])
+        @test iszero(H[2, 2])
     end
 
     # Real and complex arguments for holomorphic functions, including faddeeva(::Dual)
+    z16 = Complex{Float16}(0.5, 0.5)
+    d16 = ForwardDiff.derivative(t -> erf(z16 + t), Float16(0))
+    @test d16 isa Complex{Float16}
+    @test d16 ≈ 2 / sqrt(π) * exp(-ComplexF64(z16)^2) rtol = 2 * eps(Float16)
     @test ForwardDiff.derivative(x -> real(faddeeva(x)), 0.8) ≈
           real(only(ChainRulesCore.rrule(faddeeva, 0.8)[2](1.0 + 0.0im)[2:end]))
     @test ForwardDiff.derivative(x -> imag(faddeeva(x)), 0.8) ≈
