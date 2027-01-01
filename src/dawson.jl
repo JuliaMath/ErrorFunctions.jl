@@ -79,7 +79,7 @@ end
 # dawson'(x) = 1 - 2x·dawson(x), given D = dawson(x). For |x| ≥ 6 the two terms cancel
 # more and more, so the tail form 2a·dawson(a) = 1 + t·P(t) of `_dawson_parts` gives
 # dawson'(x) = -t·P(t) directly.
-_dawson_deriv(x::Number, D) = muladd(-2x, D, 1)
+_dawson_deriv(x::Number, D) = isinf(x) && iszero(D) ? -zero(D) : muladd(-2x, D, one(D))
 
 function _dawson_deriv(x::T, D::T) where {T<:Union{Float32,Float64}}
     a = abs(x)

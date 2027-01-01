@@ -6,10 +6,37 @@ end
     @test ExplicitImports.check_no_implicit_imports(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_explicit_imports_via_owners(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_explicit_imports_are_public(
-        ErrorFunctions; ignore = (:rounding_raw, :_erfcx_deriv, :_dawson_deriv)) === nothing
+        ErrorFunctions;
+        ignore = (
+            :rounding_raw,
+            :_deriv1,
+            :_deriv2,
+            :_deriv2_x,
+            :_deriv2_y,
+            :Dual,
+            :Partials,
+            :EnzymeRules,
+            :IEEEFloat,
+            :DefaultCtx,
+            :FloatOrComplex,
+        ),
+    ) === nothing
     @test ExplicitImports.check_no_stale_explicit_imports(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_qualified_accesses_via_owners(ErrorFunctions) === nothing
     @test ExplicitImports.check_all_qualified_accesses_are_public(
-        ErrorFunctions; ignore = (:MPFR, :libmpfr, :front)) === nothing
+        ErrorFunctions;
+        ignore = (
+            :MPFR,
+            :libmpfr,
+            :front,
+            :value,
+            :partials,
+            :≺,
+            Symbol("@easy_rule"),
+            Symbol("@from_chainrules"),
+            Symbol("@from_rrule"),
+            :Nfwd,
+        ),
+    ) === nothing
     @test ExplicitImports.check_no_self_qualified_accesses(ErrorFunctions) === nothing
 end

@@ -66,3 +66,38 @@ jobs:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+  ad-integrations:
+    name: Julia ${{ matrix.version }} - Enzyme & Mooncake - ${{ github.event_name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - '1.10'
+          - '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+          arch: x64
+      - uses: julia-actions/cache@v3
+      - name: Run tests with Enzyme and Mooncake
+        run: |
+          julia --color=yes -e '
+            import Pkg
+            Pkg.activate(; temp = true)
+            Pkg.develop(; path = pwd())
+            Pkg.add([
+              "Aqua", "ChainRulesCore", "ChainRulesTestUtils", "Enzyme", "EnzymeCore",
+              "ExplicitImports", "ForwardDiff", "Mooncake", "OpenLibm_jll",
+              "OpenSpecFun_jll", "Random", "Test",
+            ])
+            run(`$(Base.julia_cmd()) --project=$(Base.active_project()) --check-bounds=yes --inline=yes --code-coverage=@$(pwd()) test/runtests.jl`)
+          '
+      - uses: julia-actions/julia-processcoverage@v1
+      - uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false

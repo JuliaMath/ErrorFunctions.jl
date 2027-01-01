@@ -1,0 +1,101 @@
+@testset "ForwardDiff" begin
+    @test Base.get_extension(ErrorFunctions, :ErrorFunctionsForwardDiffExt) !== nothing
+    cr_deriv(f, x...) = Base.tail(ChainRulesCore.rrule(f, x...)[2](one(float(x[1]))))
+
+    xs = (-17.1, -3.0, -1.0, -0.5, 0.0, 0.1, 0.5, 1.0, 2.0, 4.1, 7.0, 30.0)
+    unary_cases = (
+        erf => xs,
+        erfc => xs,
+        erfcx => xs,
+        erfi => (-3.0, -0.5, 0.0, 0.3, 1.2, 4.0),
+        dawson => xs,
+        erfinv => (-0.99, -0.5, 0.0, 0.2, 0.6, 0.96),
+        erfcinv => (1e-20, 0.01, 0.3, 1.0, 1.7, 1.99),
+        logerfc => xs,
+        logerfcx => xs,
+    )
+
+    for (f, pts) in unary_cases, x0 in pts
+        for T in (Float16, Float32, Float64)
+            x = T(x0)
+            isfinite(f(x)) || continue
+            d = @inferred ForwardDiff.derivative(f, x)
+            @test d isa T
+            @test d === only(cr_deriv(f, x))
+        end
+        xb = big(x0)
+        isfinite(f(xb)) || continue
+        db = ForwardDiff.derivative(f, xb)
+        @test db isa BigFloat
+        @test isequal(db, only(cr_deriv(f, xb)))
+    end
+
+    # Integer input promotion and 2nd-order derivatives (also ForwardDiff over ChainRules)
+    @test ForwardDiff.derivative(erf, 1) === ForwardDiff.derivative(erf, 1.0)
+    setprecision(BigFloat, 256) do
+        h = big(2.0)^(-64)
+        for (f, x) in (
+            (erf, 1.2), (erfc, 1.2), (erfcx, 2.5), (erfi, 1.1), (dawson, 1.5),
+            (erfinv, 0.6), (erfinv, 0.8), (erfcinv, 0.05), (logerfc, -1.2),
+            (logerfc, 2.5), (logerfcx, -1.2), (logerfcx, 2.5),
+        )
+            xb = big(x)
+            ref2 = Float64((f(xb + h) - 2 * f(xb) + f(xb - h)) / h^2)
+            d2 = ForwardDiff.derivative(t -> ForwardDiff.derivative(f, t), x)
+            @test isapprox(d2, ref2; rtol = 1e-11)
+            cr2 = ForwardDiff.derivative(t -> only(cr_deriv(f, t)), x)
+            @test isapprox(cr2, ref2; rtol = 1e-11)
+        end
+    end
+
+    # Strong zero: a zero partial multiplied by an infinite derivative remains zero
+    for (f, x) in ((erfinv, 1.0), (erfinv, -1.0), (erfcinv, 0.0), (erfcinv, 2.0))
+        d0 = ForwardDiff.Dual(x, 0.0, 1.0)
+        y = f(d0)
+        @test ForwardDiff.partials(y, 1) == 0.0
+        @test isinf(ForwardDiff.partials(y, 2))
+    end
+
+    # Real and complex arguments for holomorphic functions, including faddeeva(::Dual)
+    @test ForwardDiff.derivative(x -> real(faddeeva(x)), 0.8) ≈
+          real(only(ChainRulesCore.rrule(faddeeva, 0.8)[2](1.0 + 0.0im)[2:end]))
+    @test ForwardDiff.derivative(x -> imag(faddeeva(x)), 0.8) ≈
+          real(only(ChainRulesCore.rrule(faddeeva, 0.8)[2](0.0 + 1.0im)[2:end]))
+    for f in (erf, erfc, erfcx, erfi, dawson, faddeeva),
+        z0 in (0.8 + 0.5im, 1.2 + 0.0im, 0.0 + 1.2im, -0.3 + 2.0im)
+        _, dw = ChainRulesCore.frule((ChainRulesCore.NoTangent(), 1.0 + 0.0im), f, z0)
+        gx = ForwardDiff.derivative(t -> f(z0 + t), 0.0)
+        gy = ForwardDiff.derivative(t -> f(z0 + im * t), 0.0)
+        @test gx ≈ dw rtol = 1e-13
+        @test gy ≈ im * dw rtol = 1e-13
+        H = ForwardDiff.hessian(v -> real(f(Complex(v[1], v[2]))), [real(z0), imag(z0)])
+        @test isapprox(H[1, 1], -H[2, 2]; atol = 1e-10, rtol = 1e-10)
+        @test isapprox(H[1, 2], H[2, 1]; atol = 1e-10, rtol = 1e-10)
+    end
+
+    # Binary erf and logerf: same tag, one plain argument, nested tags, and unordered tags
+    for (f, pairs) in (
+        erf => ((-0.3, 1.1), (1.5, 2.5), (-2.5, -1.5)),
+        logerf => ((-0.4, 0.3), (-1.2, 1.5), (0.2, 2.5), (1.5, 2.5), (20.0, 21.0)),
+    )
+        for (a, b) in pairs, T in (Float32, Float64)
+            at, bt = T(a), T(b)
+            ra, rb = cr_deriv(f, at, bt)
+            g = ForwardDiff.gradient(v -> f(v[1], v[2]), [at, bt])
+            @test g[1] ≈ ra rtol = 4 * eps(T)
+            @test g[2] ≈ rb rtol = 4 * eps(T)
+            @test ForwardDiff.derivative(u -> f(u, bt), at) === ra
+            @test ForwardDiff.derivative(v -> f(at, v), bt) === rb
+            # Nested tags in both nesting orders
+            ab = ForwardDiff.derivative(u -> ForwardDiff.derivative(v -> f(u, v), bt), at)
+            ba = ForwardDiff.derivative(v -> ForwardDiff.derivative(u -> f(u, v), at), bt)
+            H = ForwardDiff.hessian(v -> f(v[1], v[2]), [at, bt])
+            @test isapprox(ab, H[1, 2]; atol = 100 * eps(T), rtol = 100 * eps(T))
+            @test isapprox(ba, H[2, 1]; atol = 100 * eps(T), rtol = 100 * eps(T))
+        end
+    end
+    dA = ForwardDiff.Dual{:TagA}(0.2, 1.0)
+    dB = ForwardDiff.Dual{:TagB}(0.8, 1.0)
+    @test_throws ForwardDiff.DualMismatchError erf(dA, dB)
+    @test_throws ForwardDiff.DualMismatchError logerf(dA, dB)
+end

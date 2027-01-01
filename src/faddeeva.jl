@@ -57,7 +57,8 @@ See also: [`erfcx(x)`](@ref erfcx), [`erf(x)`](@ref erf).
   license).
 - `Complex{BigFloat}`: the same rules, with the step chosen from the precision.
 """
-faddeeva(z::Number) = _faddeeva(float(complex(z)))
+faddeeva(z::Number) = faddeeva(float(complex(z)))
+faddeeva(z::Complex) = _faddeeva(float(z))
 
 for f in (:_faddeeva, :_erf, :_erfc, :_erfcx, :_erfi, :_dawson)
     @eval $f(z::Complex{Float16}) = Complex{Float16}($f(Complex{Float32}(z)))

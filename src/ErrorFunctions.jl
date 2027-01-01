@@ -19,6 +19,7 @@ include("dawson.jl")
 include("faddeeva.jl")
 include("erfinv.jl")
 include("logerf.jl")
+include("derivs.jl")
 
 for f in (:erf, :erfc, :erfcx, :erfi, :dawson, :faddeeva, :erfinv, :erfcinv, :logerfc,
           :logerfcx)

@@ -26,9 +26,12 @@ precisions; the complex methods use the modified trapezoidal rules of
 [Al Azah & Chandler-Wilde](https://arxiv.org/abs/2010.05659), with parts derived from the
 Faddeeva Package of S. G. Johnson. All methods except those for `BigFloat` also work on GPUs.
 
-Loading ChainRulesCore activates a package extension with derivative rules, for use with
-ChainRules-based automatic differentiation such as Zygote. ForwardDiff's `Dual` numbers are
-not supported.
+Package extensions provide derivative rules for
+[ChainRulesCore](https://github.com/JuliaDiff/ChainRulesCore.jl) (e.g.
+[Zygote](https://github.com/FluxML/Zygote.jl)),
+[ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl),
+[EnzymeCore](https://github.com/EnzymeAD/Enzyme.jl) and
+[Mooncake](https://github.com/chalk-lab/Mooncake.jl).
 
 ## Installation
 
